@@ -9,6 +9,8 @@ import type { VideoSettings } from '../studio/project-settings';
 import type { CompiledProjectModule, ProjectSummary, StudioModule, StudioTab } from './types';
 
 export default function App(){
+ const [theme,setTheme]=useState<'light'|'dark'>(()=>{try{return localStorage.getItem('standard-pro-studio-theme')==='light'?'light':'dark';}catch{return 'dark';}});
+ useEffect(()=>{document.documentElement.dataset.theme=theme;document.documentElement.classList.toggle('dark',theme==='dark');try{localStorage.setItem('standard-pro-studio-theme',theme);}catch{}},[theme]);
  const [activeTab,setActiveTab]=useState<StudioTab>('projects');
  const [activeModule,setActiveModule]=useState<StudioModule>('new');
  const [projects,setProjects]=useState<ProjectSummary[]>([]);
@@ -41,7 +43,7 @@ export default function App(){
  const make=async()=>{if(await loadBundle(activeSlug))setActiveTab('preview');else throw new Error('Project saved. Editor could not open approved code; review errors in the project.');};
  const active=projects.find(p=>p.id===activeSlug);
  return <div className="h-screen w-full flex flex-col bg-[#121417] text-[#F1F5F9] overflow-hidden">
-  <StudioHeader activeModule={activeModule} onSelectTab={()=>selectModule('new')} onSelectModule={selectModule}/>
+  <StudioHeader activeModule={activeModule} theme={theme} onToggleTheme={()=>setTheme(t=>t==='dark'?'light':'dark')} onSelectTab={()=>selectModule('new')} onSelectModule={selectModule}/>
   {listError&&<div className="px-6 py-2 text-sm text-[#FECACA]">{listError}</div>}
   {activeTab==='projects'&&<GuidedProjectsView key={activeModule} mode={activeModule==='recent'?'saved':'new'} projects={projects} onCreate={create} onOpen={open}/>}
   {activeTab==='code'&&<CodeWorkspace key={activeSlug} activeSlug={activeSlug} onSaved={refresh} onMake={make}/>}

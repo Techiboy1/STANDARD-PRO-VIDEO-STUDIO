@@ -40,7 +40,7 @@ interface ActiveRenderJob {
 const renderJobs = new Map<string, ActiveRenderJob>();
 const codeReviews = new Map<string,{slug:string;digest:string;expires:number}>();
 const DOCS_DIR = path.resolve(ROOT_DIR, 'docs');
-const ALLOWED_DOCS = new Set(['MASTER_REFERENCE.md', 'GUIDE_ROMAN_URDU.md']);
+const ALLOWED_DOCS = new Set(['MASTER_REFERENCE.md', 'GUIDE_ROMAN_URDU.md', 'RELEASE_NOTES.md']);
 
 function broadcastJobEvent(job: ActiveRenderJob, ev: RenderProgressEvent) {
   job.latestEvent = ev;

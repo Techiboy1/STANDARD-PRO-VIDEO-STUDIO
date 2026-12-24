@@ -1,17 +1,59 @@
-import { useState } from 'react';
-import { RefreshCw, ExternalLink } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { RefreshCw, ExternalLink, FileText, BookOpen } from 'lucide-react';
+
 type UpdateInfo={currentVersion:string;latestVersion:string|null;available:boolean;releaseUrl?:string;notes?:string;status:string};
+type Section='updates'|'notes'|'guide';
+
+/** Render local documents as React text; no HTML or remote script evaluation. */
+function DocumentText({text}:{text:string}){
+ const rows=text.split(/\r?\n/);
+ const nodes:React.ReactNode[]=[];
+ let code:string[]|null=null;
+ rows.forEach((line,index)=>{
+   if(line.startsWith('\x60\x60\x60')){
+     if(code===null)code=[];else{nodes.push(<pre key={index} className="bg-[#121417] border border-[#333A42] rounded p-4 overflow-x-auto whitespace-pre-wrap text-xs font-mono text-[#D4DAE1]">{code.join('\n')}</pre>);code=null;}
+     return;
+   }
+   if(code!==null){code.push(line);return;}
+   const contents=line.replace(/\*\*/g,'').replace(/\x60/g,'');
+   if(contents.startsWith('# ')){nodes.push(<h2 key={index} className="text-xl font-bold mt-4">{contents.slice(2)}</h2>);return;}
+   if(contents.startsWith('## ')||contents.startsWith('### ')){nodes.push(<h3 key={index} className="text-base font-semibold mt-5 text-[#5EEAD4]">{contents.replace(/^#+\s*/,'')}</h3>);return;}
+   if(contents.startsWith('- ')){nodes.push(<p key={index} className="pl-4 text-sm leading-relaxed text-[#D4DAE1]">• {contents.slice(2)}</p>);return;}
+   if(contents.trim())nodes.push(<p key={index} className="text-sm leading-relaxed text-[#D4DAE1]">{contents}</p>);
+ });
+ if(code)nodes.push(<pre key="last" className="whitespace-pre-wrap">{(code as string[]).join('\n')}</pre>);
+ return <div className="space-y-3">{nodes}</div>;
+}
+
 export function UpdatesView(){
+ const [section,setSection]=useState<Section>('updates');
  const [info,setInfo]=useState<UpdateInfo|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [doc,setDoc]=useState(''),[docError,setDocError]=useState('');
  const check=async()=>{setBusy(true);setError('');try{const r=await fetch('/api/updates');const d=await r.json();if(!r.ok)throw new Error(d.error||'Unable to check updates.');setInfo(d);}catch(e){setError(e instanceof Error?e.message:'Unable to check updates.');}finally{setBusy(false);}};
- return <main className="flex-1 overflow-auto p-8"><div className="max-w-3xl mx-auto space-y-5">
-  <h1 className="text-2xl font-bold">Updates</h1>
-  <div className="bg-[#1C2025] border border-[#333A42] rounded-lg p-6 space-y-4">
-   <p className="text-sm text-[#AAB5BF]">Check the official Standard Pro Video Studio GitHub releases. This is the only online step; editing and rendering work locally.</p>
+ useEffect(()=>{
+  if(section==='updates')return;
+  let cancelled=false;
+  setDoc('');setDocError('');
+  const file=section==='notes'?'RELEASE_NOTES.md':'GUIDE_ROMAN_URDU.md';
+  fetch('/api/docs/'+file,{cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Document unavailable.');return d;})
+    .then(d=>{if(!cancelled)setDoc(d.content);}).catch(e=>{if(!cancelled)setDocError(e.message);});
+  return()=>{cancelled=true;};
+ },[section]);
+ return <main className="flex-1 overflow-auto p-8"><div className="max-w-4xl mx-auto space-y-5">
+  <h1 className="text-2xl font-bold">Updates & User Guide</h1>
+  <div className="flex flex-wrap gap-2 border-b border-[#333A42] pb-2" role="tablist" aria-label="Updates and help">
+    {([{id:'updates',name:'Updates',Icon:RefreshCw},{id:'notes',name:'Release Notes',Icon:FileText},{id:'guide',name:'User Guide',Icon:BookOpen}] as const).map(({id,name,Icon})=>
+      <button role="tab" aria-selected={section===id} key={id} onClick={()=>setSection(id)} className={`px-4 py-2 rounded-md flex items-center gap-2 text-sm font-medium cursor-pointer ${section===id?'studio-neon-primary':'bg-[#1C2025] border border-[#333A42] text-[#D4DAE1]'}`}><Icon size={16}/>{name}</button>)}
+  </div>
+  {section==='updates'?<section className="bg-[#1C2025] border border-[#333A42] rounded-lg p-6 space-y-4" role="tabpanel">
+   <p className="text-sm text-[#AAB5BF]">Check the official Standard Pro Video Studio GitHub releases. Editing and rendering work locally.</p>
+   <p className="text-sm font-semibold">Current source version: 1.0.1</p>
    <button onClick={check} disabled={busy} className="studio-neon-primary rounded-md px-4 py-2 text-sm flex items-center gap-2 font-semibold"><RefreshCw className={busy?'animate-spin':''} size={16}/>{busy?'Checking…':'Check for updates'}</button>
    {error&&<p role="alert" className="text-sm text-[#FECACA]">{error}</p>}
-   {info&&<div className="space-y-2 text-sm"><p>Installed/source version: {info.currentVersion}</p><p>Latest release: {info.latestVersion??'No release yet'}</p><p className="text-[#5EEAD4] font-semibold">{info.status}</p>{info.notes&&<pre className="whitespace-pre-wrap text-xs text-[#AAB5BF]">{info.notes}</pre>}{info.releaseUrl&&<a className="inline-flex gap-1 items-center text-[#5EEAD4]" target="_blank" rel="noopener noreferrer" href={info.releaseUrl}>Open official release <ExternalLink size={14}/></a>}</div>}
-   <p className="text-xs text-[#AAB5BF]">Automatic installer updates will be enabled only when a verified installer and trusted release signature are ready. No update is installed silently.</p>
-  </div>
+   {info&&<div className="space-y-2 text-sm"><p>Current version: {info.currentVersion}</p><p>Latest release: {info.latestVersion??'No release yet'}</p><p className="text-[#5EEAD4] font-semibold">{info.status}</p>{info.notes&&<pre className="whitespace-pre-wrap text-xs text-[#AAB5BF]">{info.notes}</pre>}{info.releaseUrl&&<a className="inline-flex gap-1 items-center text-[#5EEAD4]" target="_blank" rel="noopener noreferrer" href={info.releaseUrl}>Open official release <ExternalLink size={14}/></a>}</div>}
+   <p className="text-xs text-[#AAB5BF]">Installer updates will be enabled when the verified installer package is ready. No update is installed silently.</p>
+  </section>:<section role="tabpanel" className="bg-[#1C2025] border border-[#333A42] rounded-lg p-6">
+    {docError?<p role="alert" className="text-[#FECACA]">{docError}</p>:doc?<DocumentText text={doc}/>:<p className="text-[#AAB5BF]">Loading document…</p>}
+  </section>}
  </div></main>;
 }
