@@ -1,0 +1,33 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+.studio-trust.json
+.stage-*
+.security-test-*
+# Local-only data and test artifacts
+projects/
+output/
+assets/audio/
+assets/images/
+.aistudio/
+*.zip
+BACKEND-SECURITY-REPORT.md
+docs/ui-*/
+.security-*/
+.stage-*
+.studio-trust.json
+*.bak
+*.log
+node_modules/
+dist/
+.env*
+!.env.example
+# Non-distribution local metadata
+.env.example
+metadata.json
+bun.lock

@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: #121417;
+    color: #F1F5F9;
+    font-family: var(--font-sans);
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    &:focus-visible {
+      outline: 2px solid #14B8A6;
+      outline-offset: 2px;
+    }
+  }
+}
+
+/* Custom sleek dark scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #121417;
+}
+::-webkit-scrollbar-thumb {
+  background: #313942;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #4E5862;
+}
+
+/* Clean timeline scrubber */
+input[type="range"].studio-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"].studio-range::-webkit-slider-runnable-track {
+  height: 4px;
+  background: #313942;
+  border-radius: 999px;
+}
+input[type="range"].studio-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -5px;
+  height: 14px;
+  width: 14px;
+  border-radius: 999px;
+  background: #14B8A6;
+  border: 2px solid #121417;
+}
+input[type="range"].studio-range::-moz-range-track {
+  height: 4px;
+  background: #313942;
+  border-radius: 999px;
+}
+input[type="range"].studio-range::-moz-range-thumb {
+  height: 14px;
+  width: 14px;
+  border-radius: 999px;
+  background: #14B8A6;
+  border: 2px solid #121417;
+}
+
+/* Professional graphite theme. Restrained accent, neutral surfaces, no neon glow. */
+:root {
+  color-scheme: dark;
+  --studio-accent: #14b8a6;
+  --studio-bg: #121417;
+  --studio-panel: #1c2025;
+  --studio-text: #f1f5f9;
+}
+.studio-neon-topbar { background: #171a1e; border-bottom: 1px solid #333a42; }
+.studio-neon-brand { color: #f1f5f9; }
+.studio-neon-indicator { background: #14b8a6; }
+.studio-neon-panel { background: #1c2025; border-color: #333a42; }
+.studio-neon-primary { background: #14b8a6; color: #08201c; }
+.studio-neon-primary:hover:not(:disabled) { background: #2dd4bf; }
+.studio-neon-primary:disabled { opacity: .43; }
+input, textarea, select { accent-color: #14b8a6; }
