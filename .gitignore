@@ -10,6 +10,7 @@ coverage/
 .stage-*
 .security-test-*
 # Local-only data and test artifacts
+voice-runtime/
 projects/
 output/
 assets/audio/
@@ -31,3 +32,56 @@ dist/
 .env.example
 metadata.json
 bun.lock
+
+# Studio owner signing files and activation state (never publish)
+.license-owner/
+.studio-license/
+Standard-Pro-Video-Studio-License-Generator.html
+
+# Demo-only build artifacts
+dist-demo/
+demo/public/preview-worker.js
+.demo-npm-cache/
+demo/public/studio-mark.svg
+
+# Optional local engine package; binaries and licenses handled separately
+engine-packs/
+
+# Reviewed external creative source pack, not public by default
+creative-packs/
+
+# Local installer artifacts and public release staging
+releases/
+installer/stage/
+installer/.stage*/
+installer/*.exe
+installer/*.zip
+.vercel/
+
+# Owner-only QA and license design files, not part of public app source
+/docs/*-AUDIT.md
+/docs/LICENSE_DESIGN.md
+/docs/LICENSE_PLAN.md
+/examples/cinematic/brand-v2-*.ts
+/blender-*-local-qa.ts
+/scripts/license-generator-smoke.cjs
+/scripts/*-ui-smoke.ts
+/scripts/demo-browser-smoke.cjs
+/scripts/disk-cache-debug.ts
+/scripts/disk-cache-smoke.ts
+/scripts/disk-cache-guide-smoke.ts
+/scripts/end-to-end-consistency-smoke.ts
+/scripts/protected-preview-smoke.ts
+/scripts/update-badge-local-smoke.ts
+
+# Private local QA project runners (tests and app sources remain public)
+/installer/build-v*/
+/scripts/*-smoke.ts
+/scripts/*-smoke.cjs
+/scripts/render-golden-mango-*.ts
+/scripts/character-library-qa-typefix.ts
+/scripts/cheese-contact-evidence.ts
+/scripts/fixtures/
+/scripts/inspect-*.py
+/scripts/probe-library-cast-append.py
+/blender-local-qa.ts

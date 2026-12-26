@@ -3,8 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
-import { validateProjectBundle } from '../studio/schema';
+import { validateProjectBundle } from '../studio/schema'; import {normalizeVideoCode} from './video-code-input';
 import type { LoadedProject, ProjectConfig, SceneDefinition, SubtitleCue } from '../studio/types';
+import {validateSceneMetadata} from '../studio/scene-contract';
+import {readStaticProjectConfig} from './project-metadata';
 
 export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const PROJECTS_DIR = path.resolve(ROOT_DIR, 'projects');
@@ -195,11 +197,39 @@ export async function bundleProjectCode(slug: string): Promise<string> {
 }
 
 const savingProjects = new Set<string>();
-export async function saveProjectBundle(slug:string, files:Record<AllowedProjectFile,string>):Promise<{digest:string;trusted:boolean}> {
+/** Remove from active projects without destroying source or exported video files. */
+export function markProjectDraft(slug:string):void {
+  assertValidSlug(slug);
+  if(savingProjects.has(slug))throw new Error('Project is being saved. Try again after the save.');
+  const dir=resolveSafePath(PROJECTS_DIR,slug);
+  if(!fs.existsSync(dir)||!fs.statSync(dir).isDirectory())throw new Error('Project not found.');
+  for(const name of ALLOWED_PROJECT_FILES){
+    const file=resolveSafePath(dir,name);
+    if(!fs.existsSync(file)||!fs.statSync(file).isFile())throw new Error('Project has missing source files.');
+  }
+  atomicWriteText(resolveSafePath(dir,'.studio-draft.json'),JSON.stringify({savedAt:new Date().toISOString()})+'\n');
+}
+export function archiveProject(slug:string):string {
+  assertValidSlug(slug);
+  if(savingProjects.has(slug))throw new Error('Project is being saved. Try again after the save.');
+  const source=resolveSafePath(PROJECTS_DIR,slug);
+  if(!fs.existsSync(source)||!fs.statSync(source).isDirectory())throw new Error('Project not found.');
+  const trash=resolveSafePath(PROJECTS_DIR,'.deleted-projects');
+  if(!fs.existsSync(trash))fs.mkdirSync(trash);
+  const backup=slug+'-'+crypto.randomUUID();
+  const target=resolveSafePath(trash,backup);
+  const trust=readTrust();
+  if(Object.hasOwn(trust,slug)){delete trust[slug];atomicWriteText(TRUST_FILE,JSON.stringify(trust,null,2)+'\n');}
+  fs.renameSync(source,target);
+  return backup;
+}
+export async function saveProjectBundle(slug:string, files:Record<AllowedProjectFile,string>):Promise<{digest:string;trusted:boolean;files:Record<AllowedProjectFile,string>}> {
   assertValidSlug(slug);
   if(!files||typeof files!=='object'||Object.keys(files).length!==ALLOWED_PROJECT_FILES.length||
     ALLOWED_PROJECT_FILES.some(f=>typeof files[f]!=='string'||Buffer.byteLength(files[f])>500_000)||
     ALLOWED_PROJECT_FILES.reduce((total,f)=>total+Buffer.byteLength(files[f]),0)>450_000)throw new Error('All three code files are required (450 KB combined limit).');
+  files=normalizeVideoCode(files,slug);
+  if(ALLOWED_PROJECT_FILES.reduce((total,f)=>total+Buffer.byteLength(files[f]),0)>450_000)throw new Error('Video code exceeds 450 KB. Split into parts.');
   if(savingProjects.has(slug))throw new Error('Another save is already in progress.');
   savingProjects.add(slug);
   const originals = new Map<string,string>();
@@ -218,7 +248,7 @@ export async function saveProjectBundle(slug:string, files:Record<AllowedProject
     }
     const digest=bundleDigest(code);
     if(bundleDigest(await compileProjectCode(slug))!==digest)throw new Error('Project changed during save.');
-    return {digest,trusted:readTrust()[slug]===digest};
+    return {digest,trusted:readTrust()[slug]===digest,files};
   }catch(err){
     for(const full of written.reverse())atomicWriteText(full,originals.get(full)!);
     throw err;
@@ -255,9 +285,8 @@ export async function loadProject(slug: string): Promise<LoadedProject> {
       mod.scenes.some(scene => !scene || typeof scene.render !== 'function' || !Number.isFinite(scene.duration) || scene.duration <= 0)) {
     throw new Error('Invalid project scene metadata.');
   }
-  const duration = mod.scenes.reduce((sum, scene) => sum + scene.duration, 0);
-  if (Math.abs(duration - validated.config.durationSeconds) > 0.01) throw new Error('Scene durations must match the project duration.');
-  return { config: validated.config as ProjectConfig, scenes: mod.scenes, subtitles: validated.subtitles as SubtitleCue[] };
+  const metadata=validateSceneMetadata(mod.scenes,validated.config.durationSeconds);
+  return { config: validated.config as ProjectConfig, scenes: mod.scenes.map((scene,i)=>({...scene,...metadata[i]})), subtitles: validated.subtitles as SubtitleCue[] };
 }
 
 /** Syntax-checks a single TypeScript file string using esbuild before saving. */
@@ -280,6 +309,7 @@ export interface ProjectSummary {
   fps: number;
   durationSeconds: number;
   sceneCount: number;
+  settingsSource?:'code'|'preview'|'unknown';
   subtitleCount: number;
   musicMood: string;
   template?: string;
@@ -313,35 +343,45 @@ export function listOutputFiles() {
   return files;
 }
 
+const verifiedPreviewMetadata=new Map<string,{digest:string;config:ProjectConfig;sceneCount:number;subtitleCount:number}>();
+/** UI cache only. Browser metadata never grants native execution trust. */
+export async function recordPreviewMetadata(slug:string,digest:unknown,raw:unknown,cues:unknown,scenes:unknown):Promise<void>{
+ assertValidSlug(slug);
+ if(typeof digest!=='string'||!/^[a-f0-9]{64}$/.test(digest)||bundleDigest(await compileProjectCode(slug))!==digest)throw Error('Code changed; reopen the preview.');
+ const validated=validateProjectBundle(raw,cues);if(validated.config.id!==slug)throw Error('Preview metadata belongs to another project.');
+ const metadata=validateSceneMetadata(scenes,validated.config.durationSeconds);
+ if(verifiedPreviewMetadata.size>=128&&!verifiedPreviewMetadata.has(slug))verifiedPreviewMetadata.delete(verifiedPreviewMetadata.keys().next().value!);
+ verifiedPreviewMetadata.set(slug,{digest,config:validated.config as ProjectConfig,sceneCount:metadata.length,subtitleCount:validated.subtitles.length});
+}
 export async function listProjects(): Promise<ProjectSummary[]> {
-  ensureStudioDirs();
-  const outputs = listOutputFiles();
-  const results: ProjectSummary[] = [];
-  for (const entry of fs.readdirSync(PROJECTS_DIR,{withFileTypes:true})) {
-    if(!entry.isDirectory())continue;
-    let slug:string,dir:string;
-    try{slug=assertValidSlug(entry.name);dir=resolveSafePath(PROJECTS_DIR,slug);}catch{continue;}
-    const latestOutput=outputs.find(o=>o.filename===slug+'-latest.mp4')??outputs.find(o=>o.filename.startsWith(slug+'-'));
-    let error:string|undefined, source='', scenes='', subtitles='';
-    let updatedAt=fs.statSync(dir).mtime.toISOString();
-    try{
-      const sources=ALLOWED_PROJECT_FILES.map(name=>{
-        const file=resolveSafePath(dir,name);const st=fs.statSync(file);
-        if(!st.isFile()||st.size>500_000)throw new Error('Invalid source file.');
-        updatedAt=[updatedAt,st.mtime.toISOString()].sort().pop()!;
-        return fs.readFileSync(file,'utf8');
-      });
-      [source,scenes,subtitles]=sources;
-      const code=await compileProjectCode(slug);
-      if(readTrust()[slug]!==bundleDigest(code))error='Saved draft. Review code and approve before preview or export.';
-    }catch(err){error=err instanceof Error?err.message:'Project source could not be read.';}
-    const string=(key:string)=>source.match(new RegExp('(?:["\\\']?'+key+'["\\\']?)\\s*:\\s*["\\\']([^"\\\'\\r\\n]*)["\\\']'))?.[1];
-    const num=(key:string,fallback:number)=>Number(source.match(new RegExp('(?:["\\\']?'+key+'["\\\']?)\\s*:\\s*([0-9.]+)'))?.[1]??fallback);
-    results.push({id:slug,title:string('title')??slug,description:string('description')??'Local video project',
-      category:string('category')??'Video',width:num('width',1280),height:num('height',720),
-      aspectRatio:string('aspectRatio')??'16:9',fps:num('fps',24),durationSeconds:num('durationSeconds',0),
-      sceneCount:(scenes.match(/\bid\s*:/g)??[]).length,subtitleCount:(subtitles.match(/\bstart\s*:/g)??[]).length,
-      musicMood:string('musicMood')??'none',template:string('template'),updatedAt,latestOutput,error});
+  ensureStudioDirs();const outputs=listOutputFiles(),results:ProjectSummary[]=[];
+  for(const entry of fs.readdirSync(PROJECTS_DIR,{withFileTypes:true})){
+   if(!entry.isDirectory())continue;
+   let slug:string,dir:string;
+   try{slug=assertValidSlug(entry.name);dir=resolveSafePath(PROJECTS_DIR,slug);}catch{continue;}
+   const latestOutput=outputs.find(o=>o.filename===slug+'-latest.mp4')??outputs.find(o=>o.filename.startsWith(slug+'-'));
+   let error:string|undefined,config:ProjectConfig|null=null,settingsSource:ProjectSummary['settingsSource']='unknown',sceneCount=0,subtitleCount=0;
+   let updatedAt=fs.statSync(dir).mtime.toISOString();
+   try{
+    const files=Object.fromEntries(ALLOWED_PROJECT_FILES.map(name=>{
+     const file=resolveSafePath(dir,name),st=fs.statSync(file);if(!st.isFile()||st.size>500_000)throw Error('Invalid source file.');
+     updatedAt=[updatedAt,st.mtime.toISOString()].sort().pop()!;return [name,fs.readFileSync(file,'utf8')];
+    })) as Record<AllowedProjectFile,string>;
+    const draft=resolveSafePath(dir,'.studio-draft.json');if(fs.existsSync(draft)){const stat=fs.statSync(draft);if(!stat.isFile()||stat.size>1024)throw Error('Invalid draft metadata.');updatedAt=[updatedAt,stat.mtime.toISOString()].sort().pop()!;}
+    const code=await compileProjectCode(slug),digest=bundleDigest(code),cached=verifiedPreviewMetadata.get(slug);
+    if(cached?.digest===digest){config=cached.config;sceneCount=cached.sceneCount;subtitleCount=cached.subtitleCount;settingsSource='preview';}
+    else{
+      if(cached)verifiedPreviewMetadata.delete(slug);
+      config=await readStaticProjectConfig(files['project.config.ts']);
+      if(!config){
+       const normalized=normalizeVideoCode(files,slug);
+       if(files['project.config.ts']===normalized['project.config.ts']&&normalized['project.config.ts'].includes('...videoConfig'))config=await readStaticProjectConfig(files['scenes.ts']);
+      }
+      if(config)settingsSource='code';
+    }
+    if(readTrust()[slug]!==digest)error='Draft. Protected preview is available; native export requires code review.';
+   }catch(err){error=err instanceof Error?err.message:'Project source could not be read.';}
+   results.push({id:slug,title:config?.title??slug,description:config?.description??'Local video project',category:config?.category??'Video',width:config?.width??0,height:config?.height??0,aspectRatio:config?.aspectRatio??'',fps:config?.fps??0,durationSeconds:config?.durationSeconds??0,sceneCount,subtitleCount,musicMood:config?.audio.musicMood??'unknown',template:config?.template,settingsSource,updatedAt,latestOutput,error});
   }
   return results.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
 }

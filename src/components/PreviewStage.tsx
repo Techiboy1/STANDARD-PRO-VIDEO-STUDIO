@@ -11,6 +11,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { StudioCanvasContext } from '../../studio/types';
+
+import {referenceAssets} from '../../studio/reference';
+import {previewSize,previewRate,savedPerformanceMode,savePerformanceMode,type PerformanceMode} from '../../studio/performance';
+import {frameTime} from '../../studio/scene-contract';
 import { formatTimecode, type CompiledProjectModule, type ProjectSummary, type OutputFileInfo } from '../types';
 
 interface PreviewStageProps {
@@ -21,7 +25,7 @@ interface PreviewStageProps {
   error: string | null;
   onSelectProject: (slug: string) => void;
   onOpenCode: () => void;
-  onOpenRender: () => void;
+  onOpenRender: () => void; onSaveDraft:()=>void; savingDraft:boolean;
   latestOutput?: OutputFileInfo;
   onDownload: () => void;
 }
@@ -34,16 +38,24 @@ export function PreviewStage({
   error,
   onSelectProject,
   onOpenCode,
-  onOpenRender,
+  onOpenRender,onSaveDraft,savingDraft,
   latestOutput,
   onDownload,
 }: PreviewStageProps) {
+  const [performanceMode,setPerformanceMode]=useState<PerformanceMode>(savedPerformanceMode);
+  const previewPixels=project?previewSize(project.config.width,project.config.height,performanceMode):{width:960,height:540};
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const audioSourceRef = useRef<AudioBufferSourceNode | null>(null);
-  const audioBufferRef = useRef<AudioBuffer | null>(null);
+  const viewportRef=useRef<HTMLDivElement|null>(null);
+  const [viewport,setViewport]=useState({width:0,height:0});
+  useEffect(()=>{const element=viewportRef.current;if(!element)return;const observer=new ResizeObserver(([e])=>{setViewport({width:e.contentRect.width,height:e.contentRect.height});});observer.observe(element);return()=>observer.disconnect();},[]);
+
+
+
   const voiceRef=useRef<HTMLAudioElement|null>(null);
   const audioEpoch=useRef(0);
+  const voiceClock=useRef<'none'|'loading'|'playing'>('none');
+  const voiceTimeout=useRef<ReturnType<typeof setTimeout>|null>(null);
+  const [audioWarning,setAudioWarning]=useState('');
   const playStartPerfRef = useRef<number>(0);
   const playStartTimeRef = useRef<number>(0);
   const rafRef = useRef<number | null>(null);
@@ -62,17 +74,10 @@ export function PreviewStage({
   }, [project]);
 
   const stopAudio = () => {
-    audioEpoch.current++;
+    audioEpoch.current++;voiceClock.current='none';
+    if(voiceTimeout.current!==null){clearTimeout(voiceTimeout.current);voiceTimeout.current=null;}
     if(voiceRef.current){voiceRef.current.pause();voiceRef.current=null;}
-    if (audioSourceRef.current) {
-      try {
-        audioSourceRef.current.stop();
-        audioSourceRef.current.disconnect();
-      } catch {
-        // already stopped
-      }
-      audioSourceRef.current = null;
-    }
+
   };
 
   // Build synchronized Web Audio buffer whenever the compiled project changes
@@ -80,64 +85,41 @@ export function PreviewStage({
     stopAudio();
     setIsPlaying(false);
     setCurrentTime(0);
-    audioBufferRef.current = null;
+
     if (!project) return;
     setSubtitlesOn(project.config.subtitles.enabled);
   }, [project]);
-
-  const ensureAudioBuffer = async (): Promise<AudioBuffer | null> => {
-    if (!project) return null;
-    if (audioBufferRef.current) return audioBufferRef.current;
-    try {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!audioCtxRef.current) {
-        audioCtxRef.current = new AudioCtx();
-      }
-      const actx = audioCtxRef.current;
-      const sampleRate = 22050; // lightweight preview synthesis
-      const synth = project.synthesizeProjectAudio(
-        project.config.durationSeconds,
-        project.config.audio,
-        project.config.sfx,
-        sampleRate
-      );
-      const buf = actx.createBuffer(2, synth.left.length, sampleRate);
-      buf.getChannelData(0).set(synth.left);
-      buf.getChannelData(1).set(synth.right);
-      audioBufferRef.current = buf;
-      return buf;
-    } catch {
-      return null;
-    }
-  };
 
   const startAudioFrom = async (offsetSec: number, forceUnmute=false) => {
     stopAudio();
     if ((muted&&!forceUnmute) || !project) return;
     const epoch=audioEpoch.current;
-    const voiceName=project.config.audio.voiceoverFile;
-    if(voiceName){
-      const voice=new Audio('/audio/'+encodeURIComponent(voiceName));
-      voice.volume=Math.min(1,project.config.audio.voiceoverVolume??1);
-      voice.preload='metadata';voiceRef.current=voice;
-      voice.onloadedmetadata=()=>{if(epoch===audioEpoch.current&&offsetSec<voice.duration){voice.currentTime=Math.max(0,offsetSec);void voice.play().catch(()=>{});}};
-    }
-    if(project.config.audio.musicMood==='none'&&project.config.sfx.length===0)return;
-    const buf = await ensureAudioBuffer();
-    if(epoch!==audioEpoch.current)return;
-    if (!buf || !audioCtxRef.current) return;
-    const actx = audioCtxRef.current;
-    if (actx.state === 'suspended') {
-      await actx.resume().catch(() => {});
-    }
-    const src = actx.createBufferSource();
-    src.buffer = buf;
-    src.connect(actx.destination);
-    const clampedOffset = Math.max(0, Math.min(buf.duration - 0.05, offsetSec));
-    src.start(0, clampedOffset);
-    audioSourceRef.current = src;
+    setAudioWarning('');
+    const voiceName=project.previewAudioFile;
+    if(!voiceName)return;
+    const voice=new Audio('/audio/'+encodeURIComponent(voiceName));
+    voice.volume=1;
+    voice.preload='metadata';voiceRef.current=voice;voiceClock.current='loading';
+    const fail=()=>{
+      if(epoch!==audioEpoch.current||voiceRef.current!==voice)return;
+      voice.pause();voiceRef.current=null;voiceClock.current='none';
+      if(voiceTimeout.current!==null){clearTimeout(voiceTimeout.current);voiceTimeout.current=null;}
+      playStartTimeRef.current=offsetSec;playStartPerfRef.current=performance.now();
+      setAudioWarning('Prepared audio could not play. Retry Play or check the audio device.');setIsPlaying(false);
+    };
+    voiceTimeout.current=setTimeout(fail,8000);
+    voice.onloadedmetadata=()=>{
+      if(epoch!==audioEpoch.current||voiceRef.current!==voice)return;
+      if(offsetSec>=voice.duration){if(voiceTimeout.current!==null){clearTimeout(voiceTimeout.current);voiceTimeout.current=null;}voiceClock.current='none';return;}
+      voice.currentTime=Math.max(0,offsetSec);void voice.play().catch(fail);
+    };
+    voice.onplaying=()=>{
+      if(epoch!==audioEpoch.current||voiceRef.current!==voice||voiceClock.current==='playing')return;
+      if(voiceTimeout.current!==null){clearTimeout(voiceTimeout.current);voiceTimeout.current=null;}
+      voiceClock.current='playing';
+    };
+    voice.onerror=fail;
   };
-
   // Draw deterministic frame onto HTML5 canvas
   useEffect(() => {
     if (!project || !canvasRef.current) return;
@@ -155,9 +137,10 @@ export function PreviewStage({
         scenes: project.scenes,
         subtitles: project.subtitles,
       },
-      currentTime
+      currentTime,
+      {assets:referenceAssets(project.referenceImages??[]),lipSync:project.lipSync,previewMode:performanceMode,overrideWidth:previewPixels.width,overrideHeight:previewPixels.height}
     );
-  }, [project, currentTime, subtitlesOn]);
+  }, [project, currentTime, subtitlesOn, performanceMode,previewPixels.width,previewPixels.height]);
 
   // Playback loop
   useEffect(() => {
@@ -166,16 +149,19 @@ export function PreviewStage({
       return;
     }
 
+    let lastPaint=-Infinity;
     const tick = () => {
       const elapsed = (performance.now() - playStartPerfRef.current) / 1000;
-      const next = playStartTimeRef.current + elapsed;
+      let next = playStartTimeRef.current + elapsed;
+      if(voiceClock.current==='loading')next=playStartTimeRef.current;
+      else if(voiceClock.current==='playing'&&voiceRef.current&&!voiceRef.current.ended){next=voiceRef.current.currentTime;playStartTimeRef.current=next;playStartPerfRef.current=performance.now();}
       if (next >= duration) {
         setCurrentTime(duration);
         setIsPlaying(false);
         stopAudio();
         return;
       }
-      setCurrentTime(next);
+      if(performance.now()-lastPaint>=1000/previewRate(performanceMode,fps)-2){lastPaint=performance.now();setCurrentTime(frameTime(next,fps,duration).time);}
       rafRef.current = requestAnimationFrame(tick);
     };
 
@@ -183,12 +169,12 @@ export function PreviewStage({
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     };
-  }, [isPlaying, duration, project]);
+  }, [isPlaying, duration, fps, project,performanceMode]);
 
   useEffect(() => {
     return () => {
       stopAudio();
-      audioCtxRef.current?.close().catch(() => {});
+
     };
   }, []);
 
@@ -221,6 +207,7 @@ export function PreviewStage({
     const nextMuted = !muted;
     setMuted(nextMuted);
     if (nextMuted) {
+      playStartTimeRef.current=currentTime;playStartPerfRef.current=performance.now();
       stopAudio();
     } else if (isPlaying) {
       void startAudioFrom(currentTime,true);
@@ -228,10 +215,13 @@ export function PreviewStage({
   };
 
   const activeScene = spans.find((s) => currentTime >= s.start && currentTime < s.end) ?? spans[spans.length - 1];
-  const isPortrait = project ? project.config.height > project.config.width : false;
+  const ratio=project?project.config.width/project.config.height:16/9;
+  const fitWidth=Math.max(1,Math.min(viewport.width,viewport.height*ratio));
+  const fitHeight=fitWidth/ratio;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
+      {audioWarning&&<div role="status" className="text-xs text-amber-300 p-2">{audioWarning}</div>}
       {/* Main Preview + Timeline Stage */}
       <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-[#121417]">
         {/* Project switcher bar */}
@@ -259,6 +249,7 @@ export function PreviewStage({
             )}
           </div>
 
+          <label title="Changes preview only, never final MP4" className="text-xs flex items-center gap-1">Preview <select aria-label="Preview performance" value={performanceMode} onChange={e=>{const m=e.target.value as PerformanceMode;setPerformanceMode(m);savePerformanceMode(m)}} className="bg-[#1B1F24] border rounded px-2 py-1"><option value="eco">Eco</option><option value="balanced">Balanced</option><option value="detail">Detail</option></select></label>
           <button
             type="button"
             onClick={onOpenCode}
@@ -270,7 +261,7 @@ export function PreviewStage({
         </div>
 
         {/* Viewport Canvas */}
-        <div className="flex-1 min-h-0 p-6 flex items-center justify-center bg-[#080A0B]">
+        <div ref={viewportRef} className="flex-1 min-h-0 min-w-0 overflow-hidden p-6 flex items-center justify-center bg-[#080A0B]">
           {loading ? (
             <div className="text-[13px] text-[#AAB5BF]">Loading project preview…</div>
           ) : error ? (
@@ -289,15 +280,13 @@ export function PreviewStage({
             </div>
           ) : project ? (
             <div
-              className={`relative border border-[#333A42] bg-black shadow-2xl overflow-hidden flex items-center justify-center ${
-                isPortrait ? 'h-full max-h-[540px]' : 'w-full max-w-[920px]'
-              }`}
-              style={{ aspectRatio: `${project.config.width} / ${project.config.height}` }}
+              className="relative shrink-0 border border-[#333A42] bg-black shadow-2xl overflow-hidden flex items-center justify-center max-w-full max-h-full"
+              style={{width:viewport.width&&viewport.height?fitWidth:'100%',height:viewport.width&&viewport.height?fitHeight:'100%',aspectRatio:String(ratio)}}
             >
               <canvas
                 ref={canvasRef}
-                width={project.config.width}
-                height={project.config.height}
+                width={previewPixels.width}
+                height={previewPixels.height}
                 className="w-full h-full block object-contain"
               />
             </div>
@@ -311,7 +300,8 @@ export function PreviewStage({
 
         <div className="shrink-0 flex items-center justify-end gap-3 px-6 py-2 bg-[#171A1E] border-t border-[#333A42]">
           <button onClick={onOpenCode} className="px-4 py-2 rounded border border-[#3B444D] text-sm" type="button">Edit in Code</button>
-          <button disabled={!project} onClick={onOpenRender} className="studio-neon-primary px-4 py-2 rounded text-sm font-semibold" type="button">Download MP4</button>
+          <button disabled={!project||savingDraft} onClick={onOpenRender} className="studio-neon-primary px-4 py-2 rounded text-sm font-semibold" type="button">Export MP4</button>
+          <button disabled={loading||!activeSlug||savingDraft} onClick={onSaveDraft} className="px-4 py-2 rounded border border-[#14B8A6] text-sm text-[#5EEAD4] font-semibold" type="button">{savingDraft?'Saving draft...':'Save as Draft'}</button>
           {latestOutput && <a href={latestOutput.url+'?download=1'} download onClick={onDownload} className="text-xs text-[#5EEAD4]">Download last export</a>}
         </div>
         {/* Transport & Timeline */}
@@ -386,7 +376,7 @@ export function PreviewStage({
             type="range"
             min={0}
             max={duration}
-            step={0.02}
+            step={1/fps}
             value={Math.min(currentTime, duration)}
             onChange={(e) => seekTo(Number(e.target.value))}
             aria-label="Timeline scrubber"
@@ -497,7 +487,7 @@ export function PreviewStage({
                         </span>
                       </div>
                       <div className="text-[11px] text-[#9DA7B3] truncate mt-0.5">
-                        Transition: {span.scene.transitionIn ?? 'crossfade'}
+                        Transition: {span.scene.transitionIn ?? 'crossfade'}{(span.scene.transitionDuration??0)>0?' · '+span.scene.transitionDuration+'s':''}
                       </div>
                     </button>
                   );
@@ -506,13 +496,14 @@ export function PreviewStage({
             </div>
 
             <div className="border-t border-[#333A42] pt-4 space-y-2">
+                <button disabled={loading||!activeSlug||savingDraft} onClick={onSaveDraft} className="w-full px-4 py-2 rounded border border-[#14B8A6] text-sm text-[#5EEAD4] font-semibold" type="button">{savingDraft?'Saving draft...':'Save as Draft'}</button>
               {latestOutput && <a className="block w-full py-2 px-4 rounded-md text-center border border-[#14B8A6] text-[#5EEAD4] text-sm" href={latestOutput.url+'?download=1'} download onClick={onDownload}>Download last MP4</a>}
               <button
                 type="button"
-                onClick={onOpenRender}
+                disabled={savingDraft} onClick={onOpenRender}
                 className="w-full py-2.5 px-4 rounded-md studio-neon-primary bg-[#14B8A6] hover:bg-[#2DD4BF] text-[#08201C] text-[13px] font-semibold transition-colors cursor-pointer"
               >
-                Download MP4 (render export)
+                Export MP4
               </button>
               <button
                 type="button"

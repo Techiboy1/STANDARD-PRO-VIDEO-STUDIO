@@ -27,6 +27,7 @@ export interface ProjectSummary {
   fps: number;
   durationSeconds: number;
   sceneCount: number;
+  settingsSource?:'code'|'preview'|'unknown';
   subtitleCount: number;
   musicMood: string;
   template?: string;
@@ -50,6 +51,14 @@ export interface AssetFileInfo {
 }
 
 export interface CompiledProjectModule {
+  referenceImages?:Array<ImageBitmap|null>;
+  previewDimensions?:{width:number;height:number};
+  dispose?:()=>void;
+  setLipSync?:(track:import('../studio/lip-sync').LipSyncTrack)=>void;
+  exportTrusted?:boolean;
+  previewDigest?:string;previewAssetDigest?:string;
+  previewAudioFile?:string|null;
+  lipSync?:import('../studio/lip-sync').LipSyncTrack;
   config: ProjectConfig;
   scenes: SceneDefinition[];
   subtitles: SubtitleCue[];
@@ -57,7 +66,7 @@ export interface CompiledProjectModule {
     ctx: StudioCanvasContext,
     project: { config: ProjectConfig; scenes: SceneDefinition[]; subtitles: SubtitleCue[] },
     timeSeconds: number,
-    options?: { overrideWidth?: number; overrideHeight?: number }
+    options?: { previewMode?:import('../studio/performance').PerformanceMode; overrideWidth?: number; overrideHeight?: number; assets?:Record<string,unknown>;lipSync?:import('../studio/lip-sync').LipSyncTrack }
   ) => void;
   buildTimelineSpans: (scenes: SceneDefinition[]) => TimelineSceneSpan[];
   synthesizeProjectAudio: (

@@ -18,5 +18,5 @@ export async function checkGitHubRelease(currentVersion:string){
  const item=JSON.parse(text);
  if(typeof item.tag_name!=='string'||!versionPattern.test(item.tag_name)||item.draft||item.prerelease)throw new Error('Invalid stable release metadata.');
  const available=isNewerRelease(currentVersion,item.tag_name);
- return {currentVersion,latestVersion:item.tag_name.replace(/^v/,''),available,releaseUrl:RELEASE_ROOT+encodeURIComponent(item.tag_name),notes:typeof item.body==='string'?item.body.slice(0,4000):'',status:available?'New source release available. Installer update not yet enabled.':'You are on the latest source version.'};
+ return {currentVersion,latestVersion:item.tag_name.replace(/^v/,''),available,releaseUrl:RELEASE_ROOT+encodeURIComponent(item.tag_name),notes:typeof item.body==='string'?item.body.slice(0,4000):'',status:available?'New release available. Open official release for details; no automatic installation.':'You are on the latest release.'};
 }

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { RefreshCw, ExternalLink, FileText, BookOpen } from 'lucide-react';
+import packageInfo from '../../package.json';
+import { RefreshCw, ExternalLink, BookOpen } from 'lucide-react';
 
-type UpdateInfo={currentVersion:string;latestVersion:string|null;available:boolean;releaseUrl?:string;notes?:string;status:string};
-type Section='updates'|'notes'|'guide';
+import type {UpdateStatus} from '../update-status';
+type Section='updates'|'guide';
 
 /** Render local documents as React text; no HTML or remote script evaluation. */
 function DocumentText({text}:{text:string}){
@@ -25,16 +26,14 @@ function DocumentText({text}:{text:string}){
  return <div className="space-y-3">{nodes}</div>;
 }
 
-export function UpdatesView(){
+export function UpdatesView({updates}:{updates:UpdateStatus}){
  const [section,setSection]=useState<Section>('updates');
- const [info,setInfo]=useState<UpdateInfo|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const {info,busy,error,check}=updates;
  const [doc,setDoc]=useState(''),[docError,setDocError]=useState('');
- const check=async()=>{setBusy(true);setError('');try{const r=await fetch('/api/updates');const d=await r.json();if(!r.ok)throw new Error(d.error||'Unable to check updates.');setInfo(d);}catch(e){setError(e instanceof Error?e.message:'Unable to check updates.');}finally{setBusy(false);}};
  useEffect(()=>{
-  if(section==='updates')return;
   let cancelled=false;
   setDoc('');setDocError('');
-  const file=section==='notes'?'RELEASE_NOTES.md':'GUIDE_ROMAN_URDU.md';
+  const file=section==='updates'?'RELEASE_NOTES.md':'GUIDE_ROMAN_URDU.md';
   fetch('/api/docs/'+file,{cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Document unavailable.');return d;})
     .then(d=>{if(!cancelled)setDoc(d.content);}).catch(e=>{if(!cancelled)setDocError(e.message);});
   return()=>{cancelled=true;};
@@ -42,16 +41,15 @@ export function UpdatesView(){
  return <main className="flex-1 overflow-auto p-8"><div className="max-w-4xl mx-auto space-y-5">
   <h1 className="text-2xl font-bold">Updates & User Guide</h1>
   <div className="flex flex-wrap gap-2 border-b border-[#333A42] pb-2" role="tablist" aria-label="Updates and help">
-    {([{id:'updates',name:'Updates',Icon:RefreshCw},{id:'notes',name:'Release Notes',Icon:FileText},{id:'guide',name:'User Guide',Icon:BookOpen}] as const).map(({id,name,Icon})=>
+    {([{id:'updates',name:'Updates',Icon:RefreshCw},{id:'guide',name:'User Guide',Icon:BookOpen}] as const).map(({id,name,Icon})=>
       <button role="tab" aria-selected={section===id} key={id} onClick={()=>setSection(id)} className={`px-4 py-2 rounded-md flex items-center gap-2 text-sm font-medium cursor-pointer ${section===id?'studio-neon-primary':'bg-[#1C2025] border border-[#333A42] text-[#D4DAE1]'}`}><Icon size={16}/>{name}</button>)}
   </div>
   {section==='updates'?<section className="bg-[#1C2025] border border-[#333A42] rounded-lg p-6 space-y-4" role="tabpanel">
-   <p className="text-sm text-[#AAB5BF]">Check the official Standard Pro Video Studio GitHub releases. Editing and rendering work locally.</p>
-   <p className="text-sm font-semibold">Current source version: 1.0.1</p>
+   <div className="flex flex-wrap items-center gap-3"><h2 className="text-xl font-bold">Current version: {packageInfo.version}</h2><span className="text-xs rounded-full border border-[#333A42] px-3 py-1 text-[#AAB5BF]">Local workspace</span></div>
    <button onClick={check} disabled={busy} className="studio-neon-primary rounded-md px-4 py-2 text-sm flex items-center gap-2 font-semibold"><RefreshCw className={busy?'animate-spin':''} size={16}/>{busy?'Checking…':'Check for updates'}</button>
    {error&&<p role="alert" className="text-sm text-[#FECACA]">{error}</p>}
    {info&&<div className="space-y-2 text-sm"><p>Current version: {info.currentVersion}</p><p>Latest release: {info.latestVersion??'No release yet'}</p><p className="text-[#5EEAD4] font-semibold">{info.status}</p>{info.notes&&<pre className="whitespace-pre-wrap text-xs text-[#AAB5BF]">{info.notes}</pre>}{info.releaseUrl&&<a className="inline-flex gap-1 items-center text-[#5EEAD4]" target="_blank" rel="noopener noreferrer" href={info.releaseUrl}>Open official release <ExternalLink size={14}/></a>}</div>}
-   <p className="text-xs text-[#AAB5BF]">Installer updates will be enabled when the verified installer package is ready. No update is installed silently.</p>
+   <p className="text-xs text-[#AAB5BF]">Checks official GitHub releases on startup, every six hours while open, or on request. A red dot indicates a newer release. Editing and rendering remain local. Open the official release to see what is available. Nothing downloads or installs silently.</p><div className="border-t border-[#333A42] pt-5 space-y-3"><h2 className="text-xl font-bold">Release Notes</h2>{docError?<p role="alert" className="text-sm text-[#FECACA]">{docError}</p>:doc?<DocumentText text={doc.replace(/^# Release Notes[^\r\n]*\r?\n/,"")}/>:<p className="text-xs text-[#AAB5BF]">Loading version history...</p>}</div>
   </section>:<section role="tabpanel" className="bg-[#1C2025] border border-[#333A42] rounded-lg p-6">
     {docError?<p role="alert" className="text-[#FECACA]">{docError}</p>:doc?<DocumentText text={doc}/>:<p className="text-[#AAB5BF]">Loading document…</p>}
   </section>}

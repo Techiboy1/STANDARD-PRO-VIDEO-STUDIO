@@ -47,9 +47,13 @@ export function synthesizeProjectAudio(
   durationSeconds: number,
   audioConfig: AudioTrackConfig,
   sfx: SfxCue[],
-  sampleRate = 44100
+  sampleRate = 44100, range?:{startSample:number;endSample:number}
 ): { left: Float32Array; right: Float32Array; sampleRate: number } {
-  const totalSamples = Math.max(1, Math.ceil(durationSeconds * sampleRate));
+  const fullSamples = Math.max(1, Math.ceil(durationSeconds * sampleRate));
+  const offset=range?.startSample??0,end=range?.endSample??fullSamples;
+  if(!Number.isSafeInteger(offset)||!Number.isSafeInteger(end)||offset<0||end<=offset||end>fullSamples)throw Error('Invalid audio sample range.');
+  const totalSamples=end-offset;
+  if(totalSamples>sampleRate*600)throw Error('Use bounded audio chunks for long projects.');
   const left = new Float32Array(totalSamples);
   const right = new Float32Array(totalSamples);
 
@@ -64,7 +68,7 @@ export function synthesizeProjectAudio(
   if (mood !== 'none' && musicVol > 0.001) {
     const chords = CHORD_PROGRESSIONS[mood];
     for (let i = 0; i < totalSamples; i++) {
-      const t = i / sampleRate;
+      const t = (offset+i) / sampleRate;
       const barIndex = Math.floor(t / barDur);
       const barT = t - barIndex * barDur;
       const chord = chords[barIndex % chords.length];
@@ -120,12 +124,57 @@ export function synthesizeProjectAudio(
 
   // 2. Timed sound effects (SFX)
   for (const cue of sfx) {
-    const startIdx = Math.floor(cue.at * sampleRate);
-    if (startIdx >= totalSamples) continue;
-    const vol = Math.max(0, Math.min(1, cue.volume ?? 0.55));
+    const startIdx = Math.floor(cue.at * sampleRate)-offset;
+    if (startIdx >= totalSamples || startIdx < -Math.ceil(1.2*sampleRate)) continue;
+    const vol = Math.max(0, Math.min(1, cue.volume ?? 0.55)) * (audioConfig.sfxVolume ?? 1);
     const pitch = cue.pitch ?? 1;
 
-    if (cue.kind === 'chime') {
+    if (['cow-moo','horse-neigh','duck-quack','thunder','waves','fire','water-drop','keyboard','phone-ring','engine','glass-clink','knock'].includes(cue.kind)) {
+      const kind=cue.kind,dur=kind==='water-drop'?.42:kind==='glass-clink'?.55:kind==='keyboard'||kind==='knock'?.5:1.2;
+      const len=Math.min(totalSamples-startIdx,Math.ceil(dur*sampleRate));let seed=9337,slow=0,mid=0,phase=0;
+      for(let j=0;j<len;j++){const t=j/sampleRate,u=t/dur;seed=(seed*1664525+1013904223)>>>0;const noise=seed/4294967296*2-1;slow+=.014*(noise-slow);mid+=.16*(noise-mid);const smooth=Math.sin(Math.PI*Math.min(1,u));let sample=0;
+        const f=kind==='cow-moo'?83+29*Math.sin(Math.PI*u):kind==='horse-neigh'?260+210*Math.sin(Math.PI*u)+60*Math.sin(t*25):kind==='duck-quack'?220+85*Math.sin(t*20):kind==='water-drop'?850-520*u:kind==='engine'?48+22*Math.sin(Math.PI*u):170;
+        phase+=2*Math.PI*pitch*f/sampleRate;
+        const harmonics=Math.sin(phase)+.43*Math.sin(phase*2)+.18*Math.sin(phase*3);
+        if(kind==='cow-moo')sample=(harmonics*.52+mid*.25)*smooth;
+        else if(kind==='horse-neigh')sample=(harmonics*.45+mid*.35)*smooth*(.7+.3*Math.sin(t*24));
+        else if(kind==='duck-quack')sample=(harmonics*.35+mid*.45)*Math.max(0,Math.sin(t*12))*smooth;
+        else if(kind==='thunder')sample=(slow*3+mid*.18)*Math.exp(-t*2.2)*Math.min(1,t*30);
+        else if(kind==='waves')sample=(mid*.65+slow*.85)*smooth;
+        else if(kind==='fire')sample=(mid*.6+(Math.abs(noise)>.96?noise*.8:0))*smooth;
+        else if(kind==='water-drop')sample=Math.sin(phase)*Math.exp(-t*12)*Math.min(1,t*200);
+        else if(kind==='keyboard')sample=(noise*.6+Math.sin(phase)*.2)*Math.exp(-(t%.13)*80);
+        else if(kind==='phone-ring')sample=(Math.sin(2*Math.PI*440*t*pitch)+Math.sin(2*Math.PI*490*t*pitch))*.4*(t<.35||t>.55&&t<.9?1:0);
+        else if(kind==='engine')sample=(harmonics*.4+slow*.9)*(.5+.5*smooth);
+        else if(kind==='glass-clink')sample=(Math.sin(2*Math.PI*1300*t*pitch)+.5*Math.sin(2*Math.PI*2100*t*pitch))*.5*Math.exp(-t*9);
+        else sample=(harmonics*.48+mid*.3)*Math.exp(-(t%.24)*30);
+        const v=sample*vol*.5;if(startIdx+j>=0){left[startIdx+j]+=v;right[startIdx+j]+=v;}
+      }
+    } else if (cue.kind==='footstep'||cue.kind==='door'||cue.kind==='spring'||cue.kind==='rain'||cue.kind==='wind'||cue.kind==='click') {
+      const kind=cue.kind,dur=kind==='click'?.08:kind==='footstep'?.22:kind==='door'?.48:kind==='spring'?.58:1.2;
+      const len=Math.min(totalSamples-startIdx,Math.ceil(dur*sampleRate));let seed=731,noise=0,phase=0;
+      for(let j=0;j<len;j++){const t=j/sampleRate,u=t/dur;seed=(seed*1664525+1013904223)>>>0;const white=seed/4294967296*2-1;noise+=(kind==='rain'?.28:.12)*(white-noise);
+       const env=kind==='rain'||kind==='wind'?Math.sin(Math.PI*Math.min(1,u)):Math.exp(-t*(kind==='click'?45:kind==='footstep'?15:5))*Math.min(1,t*180);
+       phase+=2*Math.PI*pitch*(kind==='spring'?260+240*Math.sin(t*22):kind==='door'?65:kind==='footstep'?92:kind==='click'?950:120)/sampleRate;
+       const value=(kind==='rain'?white*.6+noise*.4:kind==='wind'?noise:kind==='spring'?Math.sin(phase)*.9+noise*.1:kind==='click'?white*.7+Math.sin(phase)*.3:Math.sin(phase)*.45+noise*.55)*env*vol*.45;
+       if(startIdx+j>=0){left[startIdx+j]+=value;right[startIdx+j]+=value;}
+      }
+    } else if (cue.kind === 'cat-meow' || cue.kind === 'dog-bark' || cue.kind === 'bird-chirp' || cue.kind === 'lion-roar') {
+      // Original stylized cartoon animal sounds, not recordings of real animals.
+      const kind=cue.kind,dur=kind==='cat-meow'?0.75:kind==='dog-bark'?0.42:kind==='bird-chirp'?0.6:1.2;
+      const len=Math.min(totalSamples-startIdx,Math.ceil(dur*sampleRate));
+      let phase=0,seed=1337,noise=0;
+      for(let j=0;j<len;j++){
+        const t=j/sampleRate,u=t/dur,env=Math.sin(Math.PI*u)*Math.exp(-u*(kind==='dog-bark'?3:1));
+        seed=(seed*1664525+1013904223)>>>0;noise=.72*noise+.28*(seed/4294967296*2-1);
+        const f=kind==='cat-meow'?420+270*Math.sin(Math.PI*u):kind==='dog-bark'?155+90*Math.exp(-t*20):kind==='bird-chirp'?1550+900*Math.sin(2*Math.PI*u*3):55+42*Math.sin(Math.PI*u);
+        phase+=2*Math.PI*f*pitch/sampleRate;
+        const toned=Math.sin(phase)+.35*Math.sin(phase*2)+.15*Math.sin(phase*3);
+        const rough=kind==='lion-roar'?.75:kind==='dog-bark'?.45:.05;
+        const sample=(toned*(1-rough)+noise*rough)*env*vol*.38;
+        if(startIdx+j<0)continue;left[startIdx+j]+=sample;right[startIdx+j]+=sample;
+      }
+    } else if (cue.kind === 'chime') {
       const dur = 0.65;
       const len = Math.min(totalSamples - startIdx, Math.ceil(dur * sampleRate));
       for (let j = 0; j < len; j++) {
@@ -138,7 +187,7 @@ export function synthesizeProjectAudio(
           env *
           vol *
           0.22;
-        left[startIdx + j] += s;
+        if(startIdx+j<0)continue; left[startIdx + j] += s;
         right[startIdx + j] += s * 0.95;
       }
     } else if (cue.kind === 'whoosh') {
@@ -147,14 +196,14 @@ export function synthesizeProjectAudio(
       let seed = 1337;
       let prev = 0;
       for (let j = 0; j < len; j++) {
-        const u = j / len;
+        const u = j / Math.min(fullSamples-(startIdx+offset),Math.ceil(dur*sampleRate));
         seed = (seed * 1664525 + 1013904223) >>> 0;
         const white = (seed / 4294967296) * 2 - 1;
         const cutoff = 0.04 + Math.sin(u * Math.PI) * 0.35;
         prev = prev + cutoff * (white - prev);
         const env = Math.sin(u * Math.PI);
         const s = prev * env * vol * 0.38;
-        left[startIdx + j] += s * (1 - u * 0.4);
+        if(startIdx+j<0)continue; left[startIdx + j] += s * (1 - u * 0.4);
         right[startIdx + j] += s * (0.6 + u * 0.4);
       }
     } else if (cue.kind === 'pop') {
@@ -164,7 +213,7 @@ export function synthesizeProjectAudio(
         const t = j / sampleRate;
         const freq = (190 + 260 * Math.exp(-t * 32)) * pitch;
         const s = Math.sin(2 * Math.PI * freq * t) * Math.exp(-t * 28) * vol * 0.35;
-        left[startIdx + j] += s;
+        if(startIdx+j<0)continue; left[startIdx + j] += s;
         right[startIdx + j] += s;
       }
     } else if (cue.kind === 'impact') {
@@ -174,18 +223,18 @@ export function synthesizeProjectAudio(
         const t = j / sampleRate;
         const freq = (48 + 110 * Math.exp(-t * 16)) * pitch;
         const s = Math.sin(2 * Math.PI * freq * t) * Math.exp(-t * 6.8) * vol * 0.45;
-        left[startIdx + j] += s;
+        if(startIdx+j<0)continue; left[startIdx + j] += s;
         right[startIdx + j] += s;
       }
     } else if (cue.kind === 'riser') {
       const dur = 0.9;
       const len = Math.min(totalSamples - startIdx, Math.ceil(dur * sampleRate));
       for (let j = 0; j < len; j++) {
-        const u = j / len;
+        const u = j / Math.min(fullSamples-(startIdx+offset),Math.ceil(dur*sampleRate));
         const t = j / sampleRate;
         const freq = (220 + u * u * 660) * pitch;
         const s = Math.sin(2 * Math.PI * freq * t) * u * (1 - Math.pow(u, 8)) * vol * 0.2;
-        left[startIdx + j] += s;
+        if(startIdx+j<0)continue; left[startIdx + j] += s;
         right[startIdx + j] += s;
       }
     } else if (cue.kind === 'tick') {
@@ -194,7 +243,7 @@ export function synthesizeProjectAudio(
       for (let j = 0; j < len; j++) {
         const t = j / sampleRate;
         const s = Math.sin(2 * Math.PI * 1400 * pitch * t) * Math.exp(-t * 65) * vol * 0.22;
-        left[startIdx + j] += s;
+        if(startIdx+j<0)continue; left[startIdx + j] += s;
         right[startIdx + j] += s;
       }
     }

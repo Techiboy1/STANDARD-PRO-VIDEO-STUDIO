@@ -19,7 +19,7 @@ child.stdout?.on('data',b=>logs=(logs+b.toString()).slice(-8000));
 child.stderr?.on('data',b=>logs=(logs+b.toString()).slice(-8000));
 child.once('exit',()=>{exited=true;});
 const send=(url:string,method='GET', headers: Record<string,string>={}, data?:string)=>new Promise<{status:number;body:string;headers:http.IncomingHttpHeaders}>((resolve,reject)=>{
-  const req=http.request({hostname:'127.0.0.1',port,path:url,method,headers:{host:'127.0.0.1:'+port,...headers}},res=>{
+  const req=http.request({hostname:'127.0.0.1',port,path:url,method,headers:{host:'127.0.0.1:'+port,...headers,...(data!==undefined?{'Content-Length':String(Buffer.byteLength(data))}:{})}},res=>{
     let body='';res.on('data',x=>{body+=x.toString(); if(body.length>3_000_000)req.destroy(new Error('Response too large'));});
     res.on('end',()=>resolve({status:res.statusCode??0,body,headers:res.headers}));res.on('error',reject);
   });
@@ -54,9 +54,15 @@ try {
   const before=files['scenes.ts'];
   assert.equal((await send('/api/projects/'+slug+'/files/scenes.ts','PUT',json,JSON.stringify({content:"import 'node:fs';\n"+before}))).status,400);
   assert.equal(JSON.parse((await send('/api/projects/'+slug+'/files')).body).files['scenes.ts'],before);
-  const guided=await send('/api/guided-projects','POST',json,JSON.stringify({title:'Guided smoke',style:'3D-look (2.5D)',quality:'4K',ratio:'9:16',duration:3,fps:24}));
+  const guided=await send('/api/guided-projects','POST',json,JSON.stringify({title:'Guided smoke',fps:24}));
   assert.equal(guided.status,201,guided.body);guidedSlug=JSON.parse(guided.body).id;
   const guidedFiles=JSON.parse((await send('/api/projects/'+guidedSlug+'/files')).body).files;
+  const initial=JSON.parse(guidedFiles['project.config.ts'].replace(/^export const projectConfig\s*=\s*/, '').replace(/;\s*$/, ''));
+  assert.equal(initial.fps,24);assert.equal(initial.durationSeconds,15);
+  // Code bundle controls the final 4K vertical 3D, one-minute settings.
+  const updated={...initial,width:2160,height:3840,aspectRatio:'9:16',durationSeconds:60,category:'3D'};
+  guidedFiles['project.config.ts']='export const projectConfig = '+JSON.stringify(updated,null,2)+';\n';
+  guidedFiles['scenes.ts']=guidedFiles['scenes.ts'].replace('duration:15','duration:60');
   assert(guidedFiles['project.config.ts'].includes('"width": 2160'));
   assert(guidedFiles['project.config.ts'].includes('"height": 3840'));
   assert(guidedFiles['project.config.ts'].includes('"musicMood": "none"'));
@@ -67,6 +73,24 @@ try {
   assert.equal((await send('/api/projects/'+guidedSlug+'/bundle')).status,400);
   const projectList=JSON.parse((await send('/api/projects')).body).projects;
   assert(projectList.some((p:{id:string;width:number;height:number})=>p.id===guidedSlug&&p.width===2160&&p.height===3840));
+  assert.equal((await send('/api/projects/'+guidedSlug+'/draft','POST')).status,403);
+  assert.equal((await send('/api/projects/'+guidedSlug+'/draft','POST',json,'{}')).status,200);
+  assert(fs.existsSync(path.join(process.cwd(),'projects',guidedSlug,'.studio-draft.json')));
+  assert.equal(JSON.parse((await send('/api/projects/'+guidedSlug+'/files')).body).files['scenes.ts'],guidedFiles['scenes.ts']);
+  assert.equal((await send('/api/projects/'+guidedSlug,'DELETE')).status,403);
+  assert.equal((await send('/api/projects/'+guidedSlug,'DELETE',json,JSON.stringify({confirm:'wrong'}))).status,400);
+  const archived=await send('/api/projects/'+guidedSlug,'DELETE',json,JSON.stringify({confirm:guidedSlug}));
+  assert.equal(archived.status,200,archived.body);
+  assert.equal((await send('/api/projects/'+guidedSlug+'/files')).status,404);
+  assert(!JSON.parse((await send('/api/projects')).body).projects.some((p:{id:string})=>p.id===guidedSlug));
+  const backup=path.join(process.cwd(),'projects','.deleted-projects',JSON.parse(archived.body).backup);
+  assert.equal(fs.readFileSync(path.join(backup,'scenes.ts'),'utf8'),guidedFiles['scenes.ts']);
+  for(const file of ['project.config.ts','scenes.ts','subtitles.ts','.studio-draft.json'])fs.unlinkSync(path.join(backup,file));
+  fs.rmdirSync(backup);guidedSlug='';
+  assert.equal((await send('/api/speech','POST',{},JSON.stringify({duration:5,cues:[]}))).status,403);
+  assert.equal((await send('/api/speech','POST',json,JSON.stringify({duration:5,cues:[{start:0,end:2,text:'Bad',voice:'unknown'}]}))).status,400);
+  const silentVoice=await send('/api/speech','POST',json,JSON.stringify({duration:5,cues:[]}));
+  assert.equal(silentVoice.status,200);assert.equal(JSON.parse(silentVoice.body).filename,null);
   const invalidAudio=await send('/api/assets/audio?ext=exe','POST',{'Content-Type':'application/octet-stream','X-Standard-Pro-Studio':'1'},'invalid fixture');
   assert.equal(invalidAudio.status,400);
   const outputs=JSON.parse((await send('/api/outputs')).body).outputs;
@@ -93,7 +117,7 @@ try {
   if(guidedSlug){
     assert(/^guided-smoke-[a-f0-9]{8}$/.test(guidedSlug));
     const guidedDir=path.join(process.cwd(),'projects',guidedSlug);
-    for(const name of ['project.config.ts','scenes.ts','subtitles.ts']){const file=path.join(guidedDir,name);if(fs.existsSync(file))fs.unlinkSync(file);}
+    for(const name of ['project.config.ts','scenes.ts','subtitles.ts','.studio-draft.json']){const file=path.join(guidedDir,name);if(fs.existsSync(file))fs.unlinkSync(file);}
     fs.rmdirSync(guidedDir);
   }
   if(fs.existsSync(out)){

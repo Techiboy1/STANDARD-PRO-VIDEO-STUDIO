@@ -31,7 +31,7 @@ import { bundleProjectCode } from './project-loader';
 
 
 
-import { compileProjectCode, saveProjectFile, approveProjectDigest, ALLOWED_PROJECT_FILES } from './project-loader';
+import { compileProjectCode, saveProjectFile, approveProjectDigest, ALLOWED_PROJECT_FILES, ensureStudioDirs } from './project-loader';
 import { isLocalStudioRequest, validStudioPort, validOutputFilename } from './security-policy';
 test('wrong origin, DNS rebinding, foreign socket and CSRF writes are blocked', () => {
   const req = (headers: Record<string,string>, method='GET', addr='127.0.0.1') => ({
@@ -50,6 +50,7 @@ test('invalid port and output filenames fail closed', () => {
   for (const value of ['../a.mp4','x:ads.mp4','.tmp-a.mp4','weird"name.mp4']) assert.equal(validOutputFilename(value), false);
 });
 test('failed candidate compilation preserves original file and does not trust new code', async () => {
+  ensureStudioDirs();
   const slug='security-fixture-'+process.pid;
   const dir=resolveSafePath(path.resolve('projects'),slug);
   fs.mkdirSync(dir);
@@ -73,3 +74,4 @@ test('failed candidate compilation preserves original file and does not trust ne
     fs.rmdirSync(dir);
   }
 });
+

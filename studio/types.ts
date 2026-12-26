@@ -18,7 +18,7 @@ export type TransitionType =
 
 export type MusicMood = 'uplifting' | 'cinematic' | 'calm' | 'energetic' | 'tech' | 'none';
 
-export type SfxKind = 'whoosh' | 'chime' | 'pop' | 'impact' | 'riser' | 'tick';
+export type SfxKind = 'whoosh' | 'chime' | 'pop' | 'impact' | 'riser' | 'tick' | 'cat-meow' | 'dog-bark' | 'bird-chirp' | 'lion-roar' | 'footstep' | 'door' | 'spring' | 'rain' | 'wind' | 'click' | 'cow-moo' | 'horse-neigh' | 'duck-quack' | 'thunder' | 'waves' | 'fire' | 'water-drop' | 'keyboard' | 'phone-ring' | 'engine' | 'glass-clink' | 'knock';
 
 /** Minimal Canvas 2D context interface shared by DOM and @napi-rs/canvas. */
 export interface StudioCanvasContext {
@@ -102,14 +102,20 @@ export interface CameraTransform {
 export interface AudioTrackConfig {
   /** Optional relative filename inside assets/audio/ (e.g., "voiceover.wav"). */
   voiceoverFile?: string;
+  /** Exact pre-rendered Blender speech, offset into the timeline without resynthesizing. */
+  blenderDialogue?:import('./blender-dialogue').BlenderDialogueTrack[];
   /** Volume of voiceover track (0 to 1). */
   voiceoverVolume?: number;
+  /** Optional voice-only gentle EQ and compression. */
+  voiceEnhance?:'none'|'clear';
   /** Optional relative filename inside assets/audio/ for custom music. */
   musicFile?: string;
   /** Procedural background music mood (used when musicFile is not supplied). */
   musicMood: MusicMood;
   /** Volume of background music (0 to 1). */
   musicVolume: number;
+  /** Overall gain for sound effects; individual cues also have volume. */
+  sfxVolume?: number;
   /** BPM for procedural music. */
   bpm?: number;
   /** Master gain multiplier (0 to 1.2). */
@@ -136,6 +142,9 @@ export interface SubtitleCue {
   text: string;
   /** Optional speaker label shown subtly above text. */
   speaker?: string;
+  /** Voice is optional; omitted means caption only. */
+  voice?: import("./voice-settings").VoiceId;
+  spokenText?: string; language?:string; pitch?:number; rate?:number; emotion?:import("./emotion").DialogueEmotion;
   /** Vertical placement. */
   position?: 'bottom' | 'center' | 'top';
 }
@@ -179,6 +188,8 @@ export interface ProjectConfig {
   subtitles: SubtitleStyle;
   /** Quality preset for FFmpeg encoding. */
   renderPreset?: 'draft' | 'balanced' | 'high';
+  motionTracks?: import('./motion-graph').MotionTrack[];
+  requiredReferences?: number[];requiredImages?:string[];
   /** Optional author/template tag. */
   template?: string;
 }
@@ -199,8 +210,13 @@ export interface SceneRenderArgs {
   config: ProjectConfig;
   /** Current global frame index. */
   frameIndex: number;
-  /** Loaded optional image assets (keyed by filename). */
+  /** Current voiced cue for character animation; undefined during silence. */ dialogue?:SubtitleCue;
+  emotionForSpeaker?:(speaker:string,fallback?:import("./emotion").DialogueEmotion)=>import("./emotion").DialogueEmotion;
   assets?: Record<string, unknown>;
+  /** Read a named editable timeline curve at global time. */
+  motion?: (track:string,fallback?:number)=>number;
+  /** Voice-driven mouth pose for a named speaker. */
+  mouthForSpeaker?: (speaker?:string)=>import('./lip-sync').MouthPose;
 }
 
 export interface SceneDefinition {
@@ -230,3 +246,4 @@ export interface TimelineSceneSpan {
   start: number;
   end: number;
 }
+

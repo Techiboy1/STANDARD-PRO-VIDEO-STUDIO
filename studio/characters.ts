@@ -1,4 +1,6 @@
+import {facePerformanceAt} from './creative-performance';
 import { roundedRectPath } from './effects';
+import {characterMouth,drawTalkingMouth,type MouthPose} from './lip-sync';
 import type { StudioCanvasContext } from './types';
 
 export interface CharacterOptions {
@@ -12,6 +14,9 @@ export interface CharacterOptions {
   hairColor?: string;
   mood?: 'happy' | 'focused' | 'wave';
   facing?: 1 | -1;
+  /** Match subtitle speaker exactly when multiple characters speak. */
+  speaker?:string;
+  mouth?:MouthPose;
 }
 
 /** Reusable stylized animated human character for explainers & storytelling. */
@@ -31,7 +36,7 @@ export function drawStylizedCharacter(ctx: StudioCanvasContext, opts: CharacterO
 
   const breathe = Math.sin(time * 2.8) * 3.5;
   const bob = Math.sin(time * 1.4) * 2;
-  const blink = (time % 3.6) > 3.46 ? 0.15 : 1;
+  const face=facePerformanceAt(time,Math.round(x),mood==='focused'?'neutral':'happy'),blink=Math.max(.06,1-face.blink);
 
   ctx.save();
   ctx.translate(x, y + bob);
@@ -143,11 +148,13 @@ export function drawStylizedCharacter(ctx: StudioCanvasContext, opts: CharacterO
   // Eyes
   ctx.fillStyle = '#0F172A';
   ctx.beginPath();
-  ctx.ellipse(-11, headY + 2, 4, 4.5 * blink, 0, 0, Math.PI * 2);
-  ctx.ellipse(15, headY + 2, 4, 4.5 * blink, 0, 0, Math.PI * 2);
+  ctx.ellipse(-11+face.gazeX*3, headY + 2+face.gazeY*2, 4, 4.5 * blink, 0, 0, Math.PI * 2);
+  ctx.ellipse(15+face.gazeX*3, headY + 2+face.gazeY*2, 4, 4.5 * blink, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Mouth
+  // Actual speech pose (closed/idle expression between syllables).
+  const mouth=opts.mouth??characterMouth(ctx,opts.speaker);
+  if(mouth.open>.03){drawTalkingMouth(ctx,2,headY+18,22,18,mouth);ctx.restore();return;}
   ctx.strokeStyle = '#7C2D12';
   ctx.lineWidth = 3;
   ctx.beginPath();
@@ -286,3 +293,4 @@ export function drawAnimatedBars(
   });
   ctx.restore();
 }
+

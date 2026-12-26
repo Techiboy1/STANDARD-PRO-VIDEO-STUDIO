@@ -1,12 +1,13 @@
 import { CheckCircle2, Download, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import {savedPerformanceMode,savePerformanceMode,type PerformanceMode} from '../../studio/performance';
 import { formatBytes, type RenderProgressEvent } from '../types';
 
 interface RenderModalProps {
   open: boolean;
   slug: string;
   projectTitle: string;
-  defaultFps: number;
+  defaultFps: number; defaultWidth:number;defaultHeight:number;defaultDuration:number;defaultPreset:"draft"|"balanced"|"high";previewDigest?:string;previewAssetDigest?:string;exportTrusted:boolean;
   onClose: () => void;
   onComplete: () => Promise<void>;
   onDownloaded: () => void;
@@ -16,20 +17,24 @@ export function RenderModal({
   open,
   slug,
   projectTitle,
-  defaultFps,
+  defaultFps,defaultWidth,defaultHeight,defaultDuration,defaultPreset,previewDigest,previewAssetDigest,exportTrusted,
   onClose,
   onComplete,
   onDownloaded,
 }: RenderModalProps) {
-  const [preset, setPreset] = useState<'draft' | 'balanced' | 'high'>('balanced');
-  const [fps, setFps] = useState<number>(defaultFps || 24);
+  const [preset, setPreset] = useState<'draft' | 'balanced' | 'high'>(defaultPreset);
+  const fps=defaultFps;
+  const [performance,setPerformance]=useState<PerformanceMode>(savedPerformanceMode);
+  const [codec,setCodec]=useState<'h264'|'hevc'>('h264');
+  const [jobs,setJobs]=useState<Array<{id:string;slug:string;finished:boolean;position:number;event:RenderProgressEvent}>>([]);
+  useEffect(()=>{if(!open)return;let stopped=false;const refresh=async()=>{try{const res=await fetch('/api/render/jobs');if(res.ok&&!stopped)setJobs(await res.json())}catch{}};void refresh();const timer=setInterval(refresh,1500);return()=>{stopped=true;clearInterval(timer)}},[open]);
   const [jobId, setJobId] = useState<string | null>(null);
   const [progress, setProgress] = useState<RenderProgressEvent | null>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
 
   useEffect(() => {
-    setFps(defaultFps || 24);
-  }, [defaultFps, slug]);
+    setPreset(defaultPreset);
+  }, [defaultPreset, slug]);
 
   useEffect(() => {
     return () => {
@@ -58,10 +63,19 @@ export function RenderModal({
     });
 
     try {
+      if(!previewDigest)throw Error('Open a valid preview before export.');
+      const headers={'Content-Type':'application/json','X-Standard-Pro-Studio':'1'};
+      const review=await fetch('/api/projects/'+encodeURIComponent(slug)+'/request-export-review',{method:'POST',headers,body:JSON.stringify({digest:previewDigest})});
+      const rd=await review.json();if(!review.ok)throw Error(rd.error||'Could not prepare export review.');
+      if(!rd.trusted){
+       setProgress(p=>p?{...p,message:'Approve only reviewed code in the separate Windows Review video code window. The video cannot export until you approve it.'}:p);
+       const approved=await fetch('/api/projects/'+encodeURIComponent(slug)+'/approve-code',{method:'POST',headers,body:JSON.stringify({challenge:rd.challenge,digest:rd.digest})});
+       const ad=await approved.json();if(!approved.ok)throw Error(ad.error||'Native review was not approved.');
+      }
       const res = await fetch('/api/render', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Standard-Pro-Studio': '1' },
-        body: JSON.stringify({ slug, preset, fps }),
+        body: JSON.stringify({ slug, preset, fps, codec, performance, expectedDigest:previewDigest,expectedAssetDigest:previewAssetDigest }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not start render.');
@@ -133,7 +147,8 @@ export function RenderModal({
           </button>
         </div>
 
-        <div className="p-6 space-y-5">
+        <div className="p-6 space-y-5 max-h-[75vh] overflow-auto">
+          {jobs.length>0&&<div className="border rounded border-[#333A42] p-3 space-y-2"><h3 className="text-sm font-semibold">Render Queue</h3>{jobs.slice().reverse().slice(0,8).map(j=><div key={j.id} className="flex items-center gap-2 text-xs"><span className="flex-1 break-all">{j.slug}</span><span>{j.finished?j.event.phase:j.position>0?'Waiting #'+j.position:j.event.phase+' '+j.event.percent+'%'}</span>{!j.finished&&j.id!==jobId&&<button className="text-red-300" onClick={()=>void fetch('/api/render/'+encodeURIComponent(j.id)+'/cancel',{method:'POST',headers:{'X-Standard-Pro-Studio':'1'}})}>Cancel</button>}{j.finished&&j.event.phase==='done'&&j.event.outputFile&&<a className="text-teal-200" download href={'/output/'+encodeURIComponent(j.event.outputFile)+'?download=1'}>MP4</a>}</div>)}</div>}
           {!progress ? (
             <>
               <div className="grid grid-cols-2 gap-4">
@@ -153,24 +168,12 @@ export function RenderModal({
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="render-fps" className="block text-[12px] text-[#AAB5BF] mb-1.5">
-                    Frame Rate (FPS)
-                  </label>
-                  <select
-                    id="render-fps"
-                    value={fps}
-                    onChange={(e) => setFps(Number(e.target.value))}
-                    className="w-full bg-[#121417] border border-[#3B444D] rounded-md px-3 py-2 text-[13px] text-white cursor-pointer"
-                  >
-                    <option value={24}>24 fps (cinematic & fast)</option>
-                    <option value={30}>30 fps (standard smooth)</option>
-                    <option value={60}>60 fps (high motion)</option>
-                  </select>
+                  <label className="block text-[12px] text-[#AAB5BF] mb-1.5">Frame Rate (from video code)</label>
+                  <div className="rounded border border-[#3B444D] px-3 py-2 text-sm">{fps} FPS</div><p className="text-xs text-[#AAB5BF] mt-1">Change FPS in video code and preview again.</p>
                 </div>
               </div>
-              <p className="text-[12px] text-[#9DA7B3] leading-relaxed">
-                Frames stream directly into FFmpeg as H.264 (<code className="font-mono">yuv420p</code>) with AAC audio. Output is saved atomically to <code className="font-mono text-[#D4DAE1]">output/{slug}-latest.mp4</code> after stream verification.
-              </p>
+              <div className="p-3 border border-[#333A42] rounded text-sm">Video: {defaultWidth} × {defaultHeight} · {fps} FPS · {defaultDuration}s</div>{!exportTrusted&&<p className="text-xs text-amber-300">Native export requires a one-time review of this exact code. Protected preview approval does not grant native execution.</p>}<label className="block text-xs">Video codec<select aria-label="Video codec" value={codec} onChange={e=>setCodec(e.target.value as 'h264'|'hevc')} className="block w-full mt-1 bg-[#121417] border border-[#3B444D] rounded px-3 py-2"><option value="h264">H.264 / AVC (best compatibility)</option><option value="hevc">H.265 / HEVC (smaller files, slower)</option></select></label>
+              <label className="block text-xs">PC performance<select aria-label="PC performance" value={performance} onChange={e=>{const m=e.target.value as PerformanceMode;setPerformance(m);savePerformanceMode(m)}} className="block w-full mt-1 bg-[#121417] border border-[#3B444D] rounded px-3 py-2"><option value="eco">Eco - 2 encoder threads</option><option value="balanced">Balanced - 4 encoder threads (8 GB RAM)</option><option value="detail">Detail - 8 encoder threads (stronger PC)</option></select></label><p className="text-xs text-[#AAB5BF]">Performance limits CPU load, not final resolution, FPS or selected quality. Eco may take longer.</p><p className="text-[12px] text-[#9DA7B3] leading-relaxed">Resolution, duration and FPS match the reviewed preview; quality changes only encoding and supersampling. Final MP4 has AAC sound and verified atomic output. H.264 is recommended for WhatsApp and older phones. Jobs run one at a time; up to eight can wait or run.</p>
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
@@ -184,7 +187,7 @@ export function RenderModal({
                   onClick={startRender}
                   className="px-5 py-2 rounded-md studio-neon-primary bg-[#14B8A6] hover:bg-[#2DD4BF] text-[#08201C] text-[13px] font-semibold cursor-pointer"
                 >
-                  Start Render
+                  {exportTrusted?"Queue Render":"Review & Queue Export"}
                 </button>
               </div>
             </>
@@ -277,7 +280,7 @@ export function RenderModal({
               )}
 
               {isRunning && (
-                <div className="flex justify-end">
+                <div className="flex justify-end gap-2"><button onClick={()=>{eventSourceRef.current?.close();setProgress(null);setJobId(null);onClose();}} className="px-4 py-2 border rounded text-xs">Run in background</button>
                   <button
                     type="button"
                     onClick={cancelRender}

@@ -1,4 +1,5 @@
 import express from 'express';
+import {transform} from 'esbuild';
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -22,11 +23,24 @@ import {
 } from './scripts/project-loader';
 import type { RenderProgressEvent } from './scripts/render-core';
 import { runRenderWorker } from './scripts/render-launcher';
+import {SerialRenderQueue} from './scripts/serial-render-queue';
+import {parsePerformanceMode} from './studio/performance';
+import {blenderStatus,renderBlenderShot} from './scripts/blender-engine';
+import {hasCinematicSkill,prepareCinematicSkillCode} from './scripts/cinematic-skill-engine';
+import {parseRenderCodec} from './scripts/render-settings';
 import { isLocalStudioRequest, validOutputFilename, validStudioPort } from './scripts/security-policy';
-import { saveProjectFile, compileProjectCode, saveProjectBundle, approveProjectDigest, bundleDigest } from './scripts/project-loader';
+import { saveProjectFile, compileProjectCode, saveProjectBundle, approveProjectDigest, bundleDigest, archiveProject, markProjectDraft, recordPreviewMetadata } from './scripts/project-loader';
 import { parseVideoSettings, makeGuidedConfig } from './studio/project-settings';
 import { confirmReviewedCode } from './scripts/native-code-approval';
 import { checkGitHubRelease } from './scripts/github-updates';
+import {auditionVoiceLab} from './scripts/voice-lab-engine';
+import {generateSpeech,readSpeechLipSync} from './scripts/speech';
+import {prepareProjectAudio} from './scripts/project-audio';
+import {validateProjectBundle as validateAudioBundle} from './studio/schema';
+import {referencePath,referenceSlots,normalizeReferencePng,validateReferencePng} from './scripts/reference-image';
+import {localTool} from './scripts/local-tools';
+import {imageCatalogue,getSharedImage,readProjectImageSnapshot} from './scripts/shared-images';
+import {licenseStatus,activateLicense} from './scripts/license-state';
 
 interface ActiveRenderJob {
   id: string;
@@ -38,6 +52,8 @@ interface ActiveRenderJob {
 }
 
 const renderJobs = new Map<string, ActiveRenderJob>();
+const renderQueue=new SerialRenderQueue(8);
+let blenderBusy=false,voiceLabBusy=false;
 const codeReviews = new Map<string,{slug:string;digest:string;expires:number}>();
 const DOCS_DIR = path.resolve(ROOT_DIR, 'docs');
 const ALLOWED_DOCS = new Set(['MASTER_REFERENCE.md', 'GUIDE_ROMAN_URDU.md', 'RELEASE_NOTES.md']);
@@ -66,11 +82,22 @@ async function createApp() {
     next();
   });
   app.use(express.json({ limit: '600kb', strict: true }));
+  app.get('/api/license/status',(_req,res)=>res.json(licenseStatus()));
+  app.post('/api/license/activate',(req,res)=>{
+    const result=activateLicense(req.body?.key);res.status(result.valid?200:403).json(result);
+  });
+  app.use((req,res,next)=>{
+    if(/^\/(api|audio|output)(\/|$)/i.test(req.path)){
+      const status=licenseStatus();
+      if(!status.valid)return res.status(423).json({error:status.reason||'Studio license required.',licenseRequired:true});
+    }
+    next();
+  });
 
   // ── Health / Environment Check ─────────────────────────────────────────────
   app.get('/api/health-check', (_req, res) => {
-    const ffmpeg = spawnSync('ffmpeg', ['-version'], { shell: false, encoding: 'utf8', windowsHide: true, timeout: 5000, maxBuffer: 128 * 1024 });
-    const ffprobe = spawnSync('ffprobe', ['-version'], { shell: false, encoding: 'utf8', windowsHide: true, timeout: 5000, maxBuffer: 128 * 1024 });
+    const ffmpeg = spawnSync(localTool('ffmpeg'), ['-version'], { shell: false, encoding: 'utf8', windowsHide: true, timeout: 5000, maxBuffer: 128 * 1024 });
+    const ffprobe = spawnSync(localTool('ffprobe'), ['-version'], { shell: false, encoding: 'utf8', windowsHide: true, timeout: 5000, maxBuffer: 128 * 1024 });
     const ffmpegLine = ffmpeg.status === 0 ? (ffmpeg.stdout || '').split('\n')[0] : null;
     res.json({
       nodeVersion: process.version,
@@ -90,6 +117,35 @@ async function createApp() {
 
   // ── Projects ───────────────────────────────────────────────────────────────
 
+  app.get('/api/projects/:slug/references',(req,res)=>{
+    try{res.json({slots:referenceSlots(req.params.slug)});}catch(err){res.status(400).json({error:'Unable to load reference gallery.'});}
+  });
+  app.get(['/api/projects/:slug/reference','/api/projects/:slug/references/:slot'],(req,res)=>{
+    try{const file=referencePath(req.params.slug,req.params.slot??1);if(!fs.existsSync(file))return res.status(404).end();validateReferencePng(fs.readFileSync(file));res.type('png').sendFile(file);}
+    catch{res.status(400).end();}
+  });
+  const updatingReference=new Set<string>();
+  app.post(['/api/projects/:slug/reference','/api/projects/:slug/references/:slot'],express.raw({type:'image/png',limit:'12mb'}),async(req,res)=>{
+    const slug=req.params.slug;
+    if(updatingReference.has(slug))return res.status(409).json({error:'Reference is being saved.'});
+    updatingReference.add(slug);let stage:string|undefined;
+    try{
+      const file=referencePath(slug,req.params.slot??1);
+      const blocked=()=>[...renderJobs.values()].some(job=>!job.finished&&job.slug===slug);
+      if(blocked())return res.status(409).json({error:'Wait for the project render to finish.'});
+      const normalized=await normalizeReferencePng(req.body);
+      if(blocked())return res.status(409).json({error:'Wait for the project render to finish.'});
+      markProjectDraft(slug);
+      stage=resolveSafePath(path.dirname(file),'.stage-'+crypto.randomUUID()+'.png');
+      fs.writeFileSync(stage,normalized,{flag:'wx'});fs.renameSync(stage,file);stage=undefined;res.json({saved:true});
+    }catch(err){res.status(400).json({error:err instanceof Error?err.message:'Reference image could not be saved.'});}
+    finally{if(stage&&fs.existsSync(stage))fs.unlinkSync(stage);updatingReference.delete(slug);}
+  });
+  app.delete(['/api/projects/:slug/reference','/api/projects/:slug/references/:slot'],(req,res)=>{
+    try{const slug=req.params.slug;if(updatingReference.has(slug)||[...renderJobs.values()].some(job=>!job.finished&&job.slug===slug))return res.status(409).json({error:'Wait until the project finishes saving/rendering.'});
+      const file=referencePath(slug,req.params.slot??1);if(fs.existsSync(file)){markProjectDraft(slug);fs.unlinkSync(file);}res.json({removed:true});
+    }catch(err){res.status(400).json({error:err instanceof Error?err.message:'Reference could not be removed.'});}
+  });
   app.post('/api/assets/audio', express.raw({type:'application/octet-stream',limit:'100mb'}), (req,res)=>{
     let staged:string|undefined;
     try{
@@ -100,17 +156,38 @@ async function createApp() {
       const name='voiceover-'+crypto.randomUUID()+'.'+ext;
       staged=resolveSafePath(dir,'.stage-'+name);
       fs.writeFileSync(staged,req.body,{flag:'wx'});
-      const result=spawnSync('ffprobe',['-v','error','-protocol_whitelist','file,pipe','-f',formats[ext],'-show_entries','stream=codec_type','-of','json',staged],{shell:false,windowsHide:true,timeout:15000,maxBuffer:128*1024,encoding:'utf8'});
+      const result=spawnSync(localTool('ffprobe'),['-v','error','-protocol_whitelist','file,pipe','-f',formats[ext],'-show_entries','stream=codec_type','-of','json',staged],{shell:false,windowsHide:true,timeout:15000,maxBuffer:128*1024,encoding:'utf8'});
       if(result.status!==0||!JSON.parse(result.stdout??'{}').streams?.some((s:{codec_type:string})=>s.codec_type==='audio'))throw new Error('File is not valid supported audio.');
       fs.renameSync(staged,resolveSafePath(dir,name));staged=undefined;
       res.status(201).json({filename:name});
     }catch{res.status(400).json({error:'Audio import failed. Use a valid WAV, MP3, M4A, AAC, FLAC or OGG under 100 MB.'});}
     finally{if(staged&&fs.existsSync(staged))fs.unlinkSync(staged);}
   });
+  app.post('/api/audio-mix',async(req,res)=>{
+    try{
+      const validated=validateAudioBundle(req.body?.config,req.body?.cues);
+      const {filename,lipSync:track}=await prepareProjectAudio(validated.config,validated.subtitles);
+      res.json({filename,lipSync:track?{fps:track.fps,frames:Buffer.from(track.frames).toString('base64'),alignment:track.alignment}:null});
+    }catch(err){res.status(400).json({error:err instanceof Error?err.message:'Audio preparation failed.'});}
+  });
+  app.post('/api/tools/voice-lab',async(req,res)=>{
+   if(voiceLabBusy||blenderBusy||renderQueue.size>0)return res.status(409).json({error:'Wait for the current local render/voice job to finish.'});
+   voiceLabBusy=true;const controller=new AbortController();res.once('close',()=>{if(!res.writableEnded)controller.abort()});
+   try{const result=await auditionVoiceLab(req.body,controller.signal);if(!res.destroyed)res.json(result);}
+   catch(e){if(!res.destroyed)res.status(400).json({error:e instanceof Error?e.message:'Voice Studio failed.'});}
+   finally{voiceLabBusy=false;}
+  });
+  app.post('/api/speech',async(req,res)=>{
+    try{
+      const filename=await generateSpeech(req.body?.duration,req.body?.cues);
+      const track=filename?await readSpeechLipSync(filename):null;
+      res.json({filename,lipSync:track?{fps:track.fps,frames:Buffer.from(track.frames).toString('base64'),alignment:track.alignment}:null});
+    }catch(err){res.status(400).json({error:err instanceof Error?err.message:'Voice generation failed.'});}
+  });
   app.get('/audio/:filename',(req,res)=>{
     try{
       const name=req.params.filename;
-      if(name.length>200||!(/\.(wav|mp3|m4a|aac|flac|ogg)$/i.test(name)))return res.status(400).end();
+      if(name.startsWith(".")||name.length>200||!(/\.(wav|mp3|m4a|aac|flac|ogg)$/i.test(name)))return res.status(400).end();
       const file=resolveSafePath(resolveSafePath(ASSETS_DIR,'audio'),name);
       if(!fs.existsSync(file)||!fs.statSync(file).isFile())return res.status(404).end();
       res.sendFile(file);
@@ -215,7 +292,18 @@ async function createApp() {
   app.post('/api/projects/:slug/save-and-review',async(req,res)=>{
     try{
       const slug=assertValidSlug(req.params.slug);
-      const result=await saveProjectBundle(slug,req.body?.files);
+      if([...renderJobs.values()].some(job=>!job.finished&&job.slug===slug))return res.status(409).json({error:'Wait for the queued or active project render to finish.'});
+      let proposed=req.body?.files;
+      if(updatingReference.has(slug))return res.status(409).json({error:'Wait for the active project asset job to finish.'});
+      if(hasCinematicSkill(proposed)){
+        const make=req.body?.make===true;
+        if(make&&(voiceLabBusy||blenderBusy||renderQueue.size>0))return res.status(409).json({error:'Wait for the active voice or render job.'});
+        if(make){blenderBusy=true;updatingReference.add(slug);}
+        const controller=new AbortController();res.once('close',()=>{if(!res.writableEnded)controller.abort()});
+        try{proposed=await prepareCinematicSkillCode(slug,proposed,make,controller.signal);}
+        finally{if(make){blenderBusy=false;updatingReference.delete(slug);}}
+      }
+      const result=await saveProjectBundle(slug,proposed);
       if(result.trusted)return res.json(result);
       for(const [id,entry] of codeReviews)if(entry.expires<Date.now()||entry.slug===slug)codeReviews.delete(id);
       if(codeReviews.size>=32)return res.status(429).json({error:'Too many pending reviews. Try again later.'});
@@ -223,6 +311,16 @@ async function createApp() {
       codeReviews.set(challenge,{slug,digest:result.digest,expires:Date.now()+5*60_000});
       res.json({...result,challenge});
     }catch(err){res.status(400).json({error:err instanceof Error?err.message:'Save failed.'});}
+  });
+  app.post('/api/projects/:slug/request-export-review',async(req,res)=>{
+   try{
+    const slug=assertValidSlug(req.params.slug),digest=bundleDigest(await compileProjectCode(slug));
+    if(req.body?.digest!==digest)return res.status(409).json({error:'Code changed since preview. Save and open preview again.'});
+    try{await bundleProjectCode(slug);return res.json({trusted:true,digest});}catch{}
+    for(const [id,entry] of codeReviews)if(entry.expires<Date.now()||entry.slug===slug)codeReviews.delete(id);
+    if(codeReviews.size>=32)return res.status(429).json({error:'Too many pending reviews. Try again later.'});
+    const challenge=crypto.randomUUID();codeReviews.set(challenge,{slug,digest,expires:Date.now()+5*60_000});res.json({trusted:false,challenge,digest});
+   }catch(err){res.status(400).json({error:err instanceof Error?err.message:'Could not prepare native code review.'});}
   });
   app.post('/api/projects/:slug/approve-code',async(req,res)=>{
     try{
@@ -232,10 +330,29 @@ async function createApp() {
       if(!entry||entry.slug!==slug||entry.expires<Date.now()||entry.digest!==req.body?.digest)return res.status(409).json({error:'Review expired or code changed. Save and review again.'});
       codeReviews.delete(challenge);
       if(bundleDigest(await compileProjectCode(slug))!==entry.digest)return res.status(409).json({error:'Code changed. Review again.'});
-      if(!await confirmReviewedCode(slug,entry.digest))return res.status(403).json({error:'Native approval declined or unavailable. Code is saved but not executable.'});
+      if(!await confirmReviewedCode(slug,entry.digest))return res.status(403).json({error:'Code saved, but approval was declined, unavailable, or timed out. Retry Review & Queue Export and check the Review video code window on the taskbar. Native export remains locked.'});
       await approveProjectDigest(slug,entry.digest);
       res.json({ok:true,digest:entry.digest});
     }catch(err){res.status(400).json({error:err instanceof Error?err.message:'Approval failed.'});}
+  });
+
+  app.post('/api/projects/:slug/draft',(req,res)=>{
+    try{
+      const slug=assertValidSlug(req.params.slug);
+      if([...renderJobs.values()].some(job=>!job.finished&&job.slug===slug))return res.status(409).json({error:'Wait until the project render finishes.'});
+      markProjectDraft(slug);
+      res.json({ok:true});
+    }catch(err){res.status(400).json({error:err instanceof Error?err.message:'Could not save draft.'});}
+  });
+  app.delete('/api/projects/:slug',(req,res)=>{
+    try{
+      const slug=assertValidSlug(req.params.slug);
+      if(req.body?.confirm!==slug)return res.status(400).json({error:'Confirm the exact project before deleting.'});
+      if([...renderJobs.values()].some(job=>!job.finished&&job.slug===slug))return res.status(409).json({error:'Wait until the project render finishes.'});
+      if(updatingReference.has(slug))return res.status(409).json({error:'Wait for asset creation to finish.'});const backup=archiveProject(slug);
+      for(const [id,entry] of codeReviews)if(entry.slug===slug)codeReviews.delete(id);
+      res.json({ok:true,backup});
+    }catch(err){res.status(400).json({error:err instanceof Error?err.message:'Could not delete project.'});}
   });
 
   app.get('/api/projects/:slug/files', (req, res) => {
@@ -269,6 +386,7 @@ async function createApp() {
         return res.status(400).json({ error: 'Invalid file content.' });
       }
 
+      if([...renderJobs.values()].some(job=>!job.finished&&job.slug===slug))return res.status(409).json({error:'Wait for the queued or active project render to finish.'});
       await saveProjectFile(slug, filename, content);
 
       res.json({ ok: true, slug, filename });
@@ -277,6 +395,25 @@ async function createApp() {
     }
   });
 
+  // The only executable project payload returned here is for an opaque, network-blocked browser worker.
+  app.get('/api/projects/:slug/preview-code', async(req,res)=>{
+    try{
+      const slug=assertValidSlug(req.params.slug),dir=resolveSafePath(PROJECTS_DIR,slug);
+      const digest=bundleDigest(await compileProjectCode(slug));let trusted=false;
+      try{trusted=bundleDigest(await bundleProjectCode(slug))===digest;}catch{}
+      const modules:Record<string,string>={};
+      for(const name of ALLOWED_PROJECT_FILES){
+       const f=resolveSafePath(dir,name);if(!fs.existsSync(f)||!fs.statSync(f).isFile()||fs.statSync(f).size>500000)throw Error('Invalid project file.');
+       modules[name]=(await transform(fs.readFileSync(f,'utf8'),{loader:'ts',format:'cjs',target:'es2020',sourcefile:name})).code;
+      }
+      if(bundleDigest(await compileProjectCode(slug))!==digest)throw Error('Project changed; reload preview.');
+      res.json({slug,digest,trusted,modules,assetDigest:readProjectImageSnapshot(slug).digest});
+    }catch(err){res.status(400).json({error:err instanceof Error?err.message:'Could not prepare protected preview.'});}
+  });
+  app.post('/api/projects/:slug/preview-metadata',async(req,res)=>{
+   try{if(req.body?.assetDigest!==readProjectImageSnapshot(req.params.slug).digest)throw Error('Images changed since preview. Open preview again.');await recordPreviewMetadata(req.params.slug,req.body?.digest,req.body?.config,req.body?.cues,req.body?.scenes);res.json({ok:true});}
+   catch(err){res.status(409).json({error:err instanceof Error?err.message:'Could not verify preview metadata.'});}
+  });
   app.get('/api/projects/:slug/bundle', async (req, res) => {
     try {
       const slug = assertValidSlug(req.params.slug);
@@ -316,6 +453,8 @@ async function createApp() {
     }
   });
 
+  app.get('/api/assets/shared-images',(req,res)=>{try{res.json({images:imageCatalogue(typeof req.query.project==='string'?assertValidSlug(req.query.project):undefined)});}catch(e){res.status(400).json({error:e instanceof Error?e.message:'Shared image library failed.'});}});
+  app.get('/api/assets/shared-images/:name',(req,res)=>{try{const f=getSharedImage(req.params.name,typeof req.query.project==='string'?assertValidSlug(req.query.project):undefined);if(!f)return res.status(404).json({error:'Shared image missing.'});res.type(f.type).send(f.raw);}catch(e){res.status(400).json({error:e instanceof Error?e.message:'Shared image library failed.'});}});
   app.get('/api/assets', (_req, res) => {
     try {
       const readDirSafe = (sub: string) => {
@@ -402,9 +541,26 @@ async function createApp() {
   });
 
   // ── Render Jobs (SSE Progress + Cancel + Recovery) ─────────────────────────
-  app.post('/api/render', (req, res) => {
+  app.get('/api/tools/blender/status',(_req,res)=>res.json({...blenderStatus(),busy:blenderBusy}));
+  app.post('/api/tools/blender/render',async(req,res)=>{
+    if(voiceLabBusy||blenderBusy||renderQueue.size>0)return res.status(409).json({error:'Wait for the current render to finish.'});
+    blenderBusy=true;const ctrl=new AbortController();res.once('close',()=>{if(!res.writableEnded)ctrl.abort()});
+    try{const result=await renderBlenderShot(req.body,ctrl.signal);if(!res.destroyed)res.type(result.type).setHeader('Content-Disposition','attachment; filename="'+result.filename+'"').send(result.bytes);}
+    catch(e){if(!res.destroyed)res.status(400).json({error:e instanceof Error?e.message:'Blender render failed.'});}
+    finally{blenderBusy=false;}
+  });
+  app.post('/api/projects/:slug/blender-clip',async(req,res)=>{
+    let slug:string;try{slug=assertValidSlug(req.params.slug);if(!fs.existsSync(resolveSafePath(PROJECTS_DIR,slug)))throw Error('Project not found.');}catch(e){return res.status(400).json({error:String(e)});}
+    if(voiceLabBusy||blenderBusy||renderQueue.size>0||updatingReference.has(slug))return res.status(409).json({error:'Wait for current render/upload to finish.'});
+    blenderBusy=true;updatingReference.add(slug);const ctrl=new AbortController();res.once('close',()=>{if(!res.writableEnded)ctrl.abort()});
+    try{const result=await renderBlenderShot(req.body,ctrl.signal,slug);if(!result.manifest)throw Error('No Blender clip generated.');markProjectDraft(slug);if(!res.destroyed)res.json({manifest:result.manifest,dialogue:result.dialogue});}
+    catch(e){if(!res.destroyed)res.status(400).json({error:e instanceof Error?e.message:'Blender clip failed.'});}
+    finally{blenderBusy=false;updatingReference.delete(slug);}
+  });
+  app.post('/api/render', async(req, res) => {
     try {
       const slug = assertValidSlug(String(req.body?.slug ?? ''));
+      if(updatingReference.has(slug))return res.status(409).json({error:'Wait for reference image upload to finish.'});
       const presetRaw = req.body?.preset;
       const preset =
         presetRaw === 'draft' || presetRaw === 'balanced' || presetRaw === 'high' ? presetRaw : 'balanced';
@@ -413,9 +569,16 @@ async function createApp() {
         return res.status(400).json({ error: 'Invalid frame rate.' });
       }
       const fpsOverride = fpsRaw as number | undefined;
-      if ([...renderJobs.values()].some(job => !job.finished)) {
-        return res.status(409).json({ error: 'Only one render can run at a time.' });
-      }
+      const codec=parseRenderCodec(req.body?.codec),performance=parsePerformanceMode(req.body?.performance);
+      if(voiceLabBusy||blenderBusy)return res.status(409).json({error:'Wait for Blender to finish.'});
+      if(renderQueue.size>=8)return res.status(409).json({error:'Render queue is full (8 jobs).'});
+      if([...renderJobs.values()].some(job=>!job.finished&&job.slug===slug))return res.status(409).json({error:'This project already has a queued or active render.'});
+      let expectedDigest:string|undefined;
+      try{expectedDigest=bundleDigest(await compileProjectCode(slug));}catch{}
+      if(req.body?.expectedDigest!==undefined&&req.body.expectedDigest!==expectedDigest)return res.status(409).json({error:'Code changed since preview. Save and open preview again.'});
+      const expectedAssetDigest=readProjectImageSnapshot(slug).digest;
+      if(req.body?.expectedAssetDigest!==undefined&&req.body.expectedAssetDigest!==expectedAssetDigest)return res.status(409).json({error:'Image assets changed since preview. Open preview again.'});
+      if(voiceLabBusy||blenderBusy||renderQueue.size>=8||[...renderJobs.values()].some(job=>!job.finished&&job.slug===slug))return res.status(409).json({error:'Render already queued or queue full.'});
 
       const jobId = crypto.randomUUID();
       const controller = new AbortController();
@@ -440,17 +603,15 @@ async function createApp() {
       renderJobs.set(jobId, job);
 
       // Run asynchronously in the background and stream updates over SSE
-      runRenderWorker({
-        slug,
-        preset,
-        fpsOverride,
-        signal: controller.signal,
-        onProgress: (ev) => broadcastJobEvent(job, ev),
+      renderQueue.enqueue(jobId,async()=>{
+        if(controller.signal.aborted)throw Error('Render cancelled.');
+        if(!expectedDigest||bundleDigest(await bundleProjectCode(slug))!==expectedDigest)throw Error('Project code changed or is not reviewed for native export.');
+        await runRenderWorker({slug,preset,fpsOverride,codec,expectedAssetDigest,performance,signal:controller.signal,onProgress:ev=>broadcastJobEvent(job,ev)});
       })
         .catch(() => {
           if (!['error','cancelled','done'].includes(job.latestEvent.phase)) {
             broadcastJobEvent(job, { ...job.latestEvent, phase: controller.signal.aborted ? 'cancelled' : 'error',
-              message: controller.signal.aborted ? 'Render cancelled.' : 'Render could not start.' });
+              message: controller.signal.aborted ? 'Render cancelled.' : 'Render could not start. Check the reviewed project code and export settings.' });
           }
         })
         .finally(() => {
@@ -460,12 +621,13 @@ async function createApp() {
           for (const old of finished.slice(0, Math.max(0, finished.length - 20))) renderJobs.delete(old.id);
         });
 
-      res.status(202).json({ jobId, slug, preset });
+      res.status(202).json({ jobId, slug, preset, codec, queuePosition:renderQueue.position(jobId) });
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
     }
   });
 
+  app.get('/api/render/jobs',(_req,res)=>res.json([...renderJobs.values()].map(j=>({id:j.id,slug:j.slug,finished:j.finished,position:renderQueue.position(j.id),event:j.latestEvent}))));
   app.get('/api/render/:jobId/stream', (req, res) => {
     const job = renderJobs.get(req.params.jobId);
     if (!job) {
@@ -502,19 +664,34 @@ async function createApp() {
     if (!job) {
       return res.status(404).json({ error: 'Render job not found.' });
     }
-    job.controller.abort();
+    job.controller.abort();if(renderQueue.cancelQueued(job.id)){broadcastJobEvent(job,{...job.latestEvent,phase:"cancelled",message:"Queued render cancelled."});}
     res.json({ ok: true });
   });
 
   // ── Vite Middleware (dev) or Static Dist (prod) ────────────────────────────
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Unknown API route.' }));
+  // Only the fixed iframe document is embeddable; the rest of the app stays DENY.
+  app.get('/studio-preview-sandbox',(_req,res)=>{
+    try{
+     const f=resolveSafePath(ROOT_DIR,'dist','studio-preview-sandbox.js'),script=fs.readFileSync(f,'utf8').replace(/\r\n?/g,'\n');
+     if(script.length>20000||/<\/script/i.test(script))throw Error('Invalid protected preview host.');
+     const hash=crypto.createHash('sha256').update(script).digest('base64');
+     res.setHeader('X-Frame-Options','SAMEORIGIN');
+     res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'sha256-"+hash+"' blob: 'unsafe-eval'; worker-src blob:; connect-src 'none'; img-src blob: data:; form-action 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; sandbox allow-scripts");
+     res.type('html').send('<!doctype html><meta charset="utf-8"><title>Protected Studio preview</title><script>'+script+'</script>');
+    }catch{res.status(503).end();}
+  });
+  app.get('/studio-preview-worker.js',(_req,res)=>{
+    try{res.type('js').sendFile(resolveSafePath(ROOT_DIR,'dist','studio-preview-worker.js'));}
+    catch{res.status(503).end();}
+  });
   // Deny raw project/backend/secret paths before Vite or static fallback can handle them.
   app.use((req, res, next) => {
     try {
       let value = req.path;
       for (let i=0;i<3 && value.includes('%');i++) value = decodeURIComponent(value);
       const parts = value.replace(/\\/g,'/').toLowerCase().split('/').filter(Boolean);
-      if (parts.some(part => ['projects','templates','scripts','docs','output','.git','.aistudio','server.ts','vite.config.ts','.studio-trust.json'].includes(part) ||
+      if (parts.some(part => ['projects','templates','scripts','docs','output','voice-runtime','.git','.aistudio','server.ts','vite.config.ts','.studio-trust.json','.license-owner','.studio-license','standard-pro-video-studio-license-generator.html'].includes(part) ||
           part.startsWith('.env') || part.startsWith('.stage-') || part.startsWith('.security-test-') || /\.(zip|key|pem|crt)$/.test(part))) {
         return res.status(403).send('Not served directly by Studio.');
       }
@@ -543,7 +720,7 @@ async function createApp() {
       server: { middlewareMode: true, hmr: false, cors: false, fs: {
         strict: true,
         allow: [ROOT_DIR],
-        deny: ['.env', '.env.*', '*.{crt,pem,key}', '**/.git/**', '**/.aistudio/**', '**/.studio-trust.json', '**/projects/**', '**/templates/**', '**/output/**', '**/scripts/**', '**/server.ts', '**/*.zip']
+        deny: ['.env', '.env.*', '*.{crt,pem,key}', '**/.git/**', '**/.aistudio/**', '**/.studio-trust.json','**/.license-owner/**','**/.studio-license/**','**/Standard-Pro-Video-Studio-License-Generator.html', '**/projects/**', '**/voice-runtime/**', '**/templates/**', '**/output/**', '**/scripts/**', '**/server.ts', '**/*.zip']
       } },
       appType: 'spa',
     });
@@ -564,3 +741,6 @@ createApp().catch((err) => {
   console.error('Failed to start Standard Pro Video Studio:', err);
   process.exit(1);
 });
+
+
+

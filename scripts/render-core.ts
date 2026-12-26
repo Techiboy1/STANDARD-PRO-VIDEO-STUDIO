@@ -1,13 +1,21 @@
-import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { createCanvas } from '@napi-rs/canvas';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
-import { encodeWav, synthesizeProjectAudio } from '../studio/audio';
+import {prepareProjectAudio} from './project-audio';
+
+
+import {loadProjectImages} from './shared-images';
+
+import {localTool} from './local-tools';
+import {parsePerformanceMode,type PerformanceMode} from '../studio/performance';
+import {encodingArgs,parseRenderCodec,renderSamplingScale,type RenderCodec} from './render-settings';
 import { renderProjectFrame } from '../studio/engine';
 import type { StudioCanvasContext } from '../studio/types';
 import { ASSETS_DIR, OUTPUT_DIR, ensureStudioDirs, loadProject, resolveSafePath } from './project-loader';
+import {requireActiveLicense} from './license-state';
 
 export interface RenderProgressEvent {
   phase: 'preparing' | 'audio' | 'rendering' | 'encoding' | 'verifying' | 'done' | 'error' | 'cancelled';
@@ -27,25 +35,17 @@ export interface RenderOptions {
   slug: string;
   preset?: 'draft' | 'balanced' | 'high';
   fpsOverride?: number;
+  codec?: RenderCodec; expectedAssetDigest?:string; performance?:PerformanceMode;
   onProgress?: (event: RenderProgressEvent) => void;
   signal?: AbortSignal;
 }
 
-function getEncodingArgs(preset: 'draft' | 'balanced' | 'high'): string[] {
-  if (preset === 'draft') {
-    return ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '28'];
-  }
-  if (preset === 'high') {
-    return ['-c:v', 'libx264', '-preset', 'slow', '-crf', '18'];
-  }
-  return ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22'];
-}
 
-export async function probeMediaFile(filePath: string): Promise<{ duration: number; hasVideo: boolean; hasAudio: boolean }> {
+export async function probeMediaFile(filePath: string): Promise<{ duration: number; hasVideo: boolean; hasAudio: boolean; width:number;height:number;fps:number;frames:number;videoDuration:number;audioDuration:number;videoCodec:string }> {
   return new Promise((resolve, reject) => {
     const proc = spawn(
-      'ffprobe',
-      ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type', '-of', 'json', filePath],
+      localTool('ffprobe'),
+      ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,codec_name,width,height,avg_frame_rate,nb_frames,duration', '-of', 'json', filePath],
       { shell: false, windowsHide: true, timeout: 30_000 }
     );
     let out = '';
@@ -60,13 +60,13 @@ export async function probeMediaFile(filePath: string): Promise<{ duration: numb
       try {
         const json = JSON.parse(out) as {
           format?: { duration?: string };
-          streams?: Array<{ codec_type?: string }>;
+          streams?: Array<{ codec_type?: string;codec_name?:string;width?:number;height?:number;avg_frame_rate?:string;nb_frames?:string;duration?:string }>;
         };
-        const streams = json.streams ?? [];
+        const streams = json.streams ?? [];const video=streams.find(s=>s.codec_type==='video'),audio=streams.find(s=>s.codec_type==='audio');const [num,den]=(video?.avg_frame_rate??'0/1').split('/').map(Number);
         resolve({
           duration: Number(json.format?.duration ?? 0),
           hasVideo: streams.some((s) => s.codec_type === 'video'),
-          hasAudio: streams.some((s) => s.codec_type === 'audio'),
+          hasAudio: !!audio,width:video?.width??0,height:video?.height??0,fps:num/den,frames:Number(video?.nb_frames),videoDuration:Number(video?.duration),audioDuration:Number(audio?.duration),videoCodec:video?.codec_name??'',
         });
       } catch (e) {
         reject(e);
@@ -107,7 +107,7 @@ export async function renderProjectToMp4(options: RenderOptions): Promise<{
   });
 
   if (options.signal?.aborted) throw new Error('Render cancelled.');
-  const project = await loadProject(options.slug);
+  requireActiveLicense(); const project = await loadProject(options.slug);
   if (options.signal?.aborted) throw new Error('Render cancelled.');
   const preset = options.preset ?? project.config.renderPreset ?? 'balanced';
   const fps = options.fpsOverride ? Math.max(10, Math.min(60, Math.round(options.fpsOverride))) : project.config.fps;
@@ -116,29 +116,7 @@ export async function renderProjectToMp4(options: RenderOptions): Promise<{
   const durationSeconds = project.config.durationSeconds;
   const totalFrames = Math.max(1, Math.round(durationSeconds * fps));
 
-  // Optional preload of any image assets referenced inside assets/images
-  const loadedAssets: Record<string, unknown> = {};
-  const imgDir = path.join(ASSETS_DIR, 'images');
-  if (fs.existsSync(imgDir)) {
-    const imageFiles = fs.readdirSync(imgDir).filter(file => /\.(png|jpe?g|webp)$/i.test(file));
-    if (imageFiles.length > 64) throw new Error('Too many image assets for a single render.');
-    let totalAssetBytes = 0;
-    for (const file of imageFiles) {
-      if (/\.(png|jpe?g|webp)$/i.test(file)) {
-        try {
-          const safe = resolveSafePath(imgDir, file);
-          const stat = fs.statSync(safe);
-          totalAssetBytes += stat.size;
-          if (stat.isFile() && stat.size <= 20 * 1024 * 1024 && totalAssetBytes <= 100 * 1024 * 1024) {
-            const image = await loadImage(safe);
-            if (image.width * image.height <= 3840 * 3840) loadedAssets[file] = image;
-          }
-        } catch {
-          // ignore unreadable optional asset
-        }
-      }
-    }
-  }
+  const {assets:loadedAssets,cache:pageCache}=await loadProjectImages(options.slug,options.expectedAssetDigest);
 
   // Synthesize procedural audio + SFX WAV into a temporary file
   emit({
@@ -147,7 +125,7 @@ export async function renderProjectToMp4(options: RenderOptions): Promise<{
     frame: 0,
     totalFrames,
     etaSeconds: 0,
-    message: 'Synthesizing music bed and synchronized sound effects...',
+    message: 'Preparing local audio and synchronized dialogue...',
   });
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'spvs-render-'));
@@ -177,25 +155,13 @@ export async function renderProjectToMp4(options: RenderOptions): Promise<{
     ffmpegProc?.kill('SIGKILL');
   };
   options.signal?.addEventListener('abort', onAbort, { once: true });
-  const deadline = setTimeout(onAbort, 60 * 60 * 1000);
+  const deadline = setTimeout(onAbort, 12 * 60 * 60 * 1000);
   if (options.signal?.aborted) onAbort();
 
   try {
     if (aborted) throw new Error('Render cancelled.');
-    const audio = synthesizeProjectAudio(durationSeconds, project.config.audio, project.config.sfx, 44100);
-    const wavBytes = encodeWav(audio.left, audio.right, audio.sampleRate);
-    fs.writeFileSync(tempAudioPath, Buffer.from(wavBytes));
-
-    // Check optional custom voiceover or music files safely inside assets/audio
-    const voiceoverPath = project.config.audio.voiceoverFile
-      ? resolveSafePath(path.join(ASSETS_DIR, 'audio'), project.config.audio.voiceoverFile)
-      : null;
-    const voiceFormats: Record<string,string> = { '.wav':'wav', '.mp3':'mp3', '.m4a':'mov', '.aac':'aac', '.flac':'flac', '.ogg':'ogg' };
-    const voiceFormat = voiceoverPath ? voiceFormats[path.extname(voiceoverPath).toLowerCase()] : undefined;
-    if (voiceoverPath && (!voiceFormat || !fs.existsSync(voiceoverPath) || !fs.statSync(voiceoverPath).isFile() ||
-        fs.statSync(voiceoverPath).size > 200 * 1024 * 1024)) throw new Error('Invalid or oversized voiceover file.');
-    const hasVoiceover = Boolean(voiceoverPath && voiceFormat);
-
+    const prepared=await prepareProjectAudio(project.config,project.subtitles,options.signal);
+    const lipSync=prepared.lipSync??undefined;
     const ffmpegArgs: string[] = [
       '-y',
       '-f',
@@ -210,35 +176,19 @@ export async function renderProjectToMp4(options: RenderOptions): Promise<{
       String(fps),
       '-i',
       '-',
-      '-i',
-      tempAudioPath,
+      ...(prepared.filename?['-i',resolveSafePath(path.join(ASSETS_DIR,'audio'),prepared.filename)]:['-f','lavfi','-t',String(totalFrames/fps),'-i','anullsrc=r=44100:cl=stereo']),
     ];
 
-    if (hasVoiceover && voiceoverPath) {
-      const voVol = project.config.audio.voiceoverVolume ?? 1.0;
-      ffmpegArgs.push(
-        '-protocol_whitelist', 'file,pipe', '-f', voiceFormat!,
-        '-i', voiceoverPath,
-        '-filter_complex',
-        `[1:a]volume=1.0[bed];[2:a]volume=${voVol.toFixed(2)}[vo];[bed][vo]amix=inputs=2:duration=first:dropout_transition=2[aout]`,
-        '-map',
-        '0:v:0',
-        '-map',
-        '[aout]'
-      );
-    } else {
-      ffmpegArgs.push('-map', '0:v:0', '-map', '1:a:0');
-    }
-
+    ffmpegArgs.push('-map','0:v:0','-map','1:a:0','-af','apad','-t',String(totalFrames/fps));
     ffmpegArgs.push(
-      ...getEncodingArgs(preset),
+      ...encodingArgs(preset,parseRenderCodec(options.codec),parsePerformanceMode(options.performance)),
       '-pix_fmt',
       'yuv420p',
       '-c:a',
       'aac',
       '-b:a',
       '160k',
-      '-shortest',
+      '-frames:v',String(totalFrames),
       '-movflags',
       '+faststart',
       tmpMp4Path
@@ -246,7 +196,7 @@ export async function renderProjectToMp4(options: RenderOptions): Promise<{
 
     let stderrBuf = '';
     if (aborted) throw new Error('Render cancelled.');
-    ffmpegProc = spawn('ffmpeg', ffmpegArgs, { shell: false, windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] });
+    ffmpegProc = spawn(localTool('ffmpeg'), ffmpegArgs, { shell: false, windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] });
 
     const ffmpegExit = new Promise<void>((resolve, reject) => {
       ffmpegProc!.stderr?.on('data', (chunk) => {
@@ -266,7 +216,9 @@ export async function renderProjectToMp4(options: RenderOptions): Promise<{
     // Attach a rejection handler immediately; frame writes also race encoder termination.
     void ffmpegExit.catch(() => {});
     const canvas = createCanvas(width, height);
-    const ctx = canvas.getContext('2d') as unknown as StudioCanvasContext;
+    const sampling=renderSamplingScale(width,height,preset),sampleCanvas=sampling>1?createCanvas(Math.ceil(width*sampling),Math.ceil(height*sampling)):canvas;
+    const destination=canvas.getContext('2d');destination.imageSmoothingEnabled=true;destination.imageSmoothingQuality='high';
+    const ctx = sampleCanvas.getContext('2d') as unknown as StudioCanvasContext;
 
     const renderStartMs = Date.now();
     const stdin = ffmpegProc.stdin!;
@@ -282,13 +234,14 @@ export async function renderProjectToMp4(options: RenderOptions): Promise<{
       }
 
       const time = i / fps;
-      renderProjectFrame(
+      await pageCache.frame(()=>renderProjectFrame(
         ctx,
         { ...project, config: { ...project.config, fps } },
         time,
-        { assets: loadedAssets }
-      );
+        { assets: loadedAssets,lipSync,overrideWidth:sampleCanvas.width,overrideHeight:sampleCanvas.height }
+      ),()=>{sampleCanvas.getContext('2d').reset();});
 
+      if(sampling>1){destination.clearRect(0,0,width,height);destination.drawImage(sampleCanvas,0,0,width,height);}
       const frameBuffer = Buffer.from(canvas.data());
       if (!stdin.write(frameBuffer)) {
         await Promise.race([
@@ -322,7 +275,7 @@ export async function renderProjectToMp4(options: RenderOptions): Promise<{
         frame: totalFrames,
         totalFrames,
         etaSeconds: 1,
-        message: 'Finalizing H.264 MP4 container and AAC audio track...',
+        message: 'Finalizing MP4 container and AAC audio track...',
       });
     }
 
@@ -340,11 +293,11 @@ export async function renderProjectToMp4(options: RenderOptions): Promise<{
     if (aborted) throw new Error('Render cancelled.');
     const probe = await probeMediaFile(tmpMp4Path);
     if (aborted) throw new Error('Render cancelled.');
-    if (!probe.hasVideo || !probe.hasAudio || probe.duration < 0.5) {
-      throw new Error('Rendered MP4 failed stream verification.');
+    if (!probe.hasVideo || !probe.hasAudio ||probe.width!==width||probe.height!==height||Math.abs(probe.fps-fps)>0.001||probe.frames!==totalFrames||probe.videoCodec!==parseRenderCodec(options.codec)||![probe.videoDuration,probe.audioDuration,probe.duration].every(d=>Number.isFinite(d)&&Math.abs(d-totalFrames/fps)<=Math.max(0.05,1/fps))) {
+      throw new Error('Rendered MP4 failed resolution/FPS/frame count or audio/video duration verification.');
     }
 
-    // Atomic promotion into final output filenames
+    requireActiveLicense(); // License must still be valid before publishing the final video.
     fs.renameSync(tmpMp4Path, finalMp4Path);
     const latestStaging = resolveSafePath(OUTPUT_DIR, '.tmp-latest-' + crypto.randomUUID() + '.mp4');
     try {
@@ -361,7 +314,7 @@ export async function renderProjectToMp4(options: RenderOptions): Promise<{
       frame: totalFrames,
       totalFrames,
       etaSeconds: 0,
-      message: `Export complete: output/${outputFile} (${(stat.size / (1024 * 1024)).toFixed(2)} MB)`,
+      message: "Verified export: "+probe.width+"x"+probe.height+" @ "+probe.fps+" FPS · "+probe.frames+" frames · "+probe.videoDuration.toFixed(3)+"s · "+probe.videoCodec,
       outputFile,
       latestFile,
       fileSizeBytes: stat.size,
@@ -396,6 +349,7 @@ export async function renderProjectToMp4(options: RenderOptions): Promise<{
     });
     throw err;
   } finally {
+    pageCache.clear();
     clearTimeout(deadline);
     options.signal?.removeEventListener('abort', onAbort);
     try {

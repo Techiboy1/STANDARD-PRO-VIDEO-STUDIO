@@ -1,20 +1,30 @@
 # Release Notes
 
-## Version 1.0.1 — 25 December 2026
-- Added a complete offline Roman Urdu User Guide inside Studio.
-- Added a separate Release Notes section and renamed the module Updates & User Guide.
-- Added Light/Dark theme switching and saved the user's preference locally.
-- Kept the emerald brand bar, guided projects, code editor, render and existing security controls.
+## Version 1.0.2 - 27 December 2026 (source release)
+- Native 2D and stylized 3D animation, cinematic rigs, timing, contact-aware walk/run, IK grip, jump/landing, camera movement, lighting, shadows, reflections-inspired shading, particles, fog, color grading, motion layers, transitions and timeline graph.
+- Six built-in offline neural voices: Pakistani Urdu, US English and UK English; male/female and cartoon pitch styles. Actual dialogue timing, waveform lip sync, separate voice/music/SFX/master levels, and silent scenes preserved. Original procedural sounds and optional music.
+- Optional Voice Studio: measured real local dialog lengths, male/female and cartoon voice audition, emotion face codes, native Piper timing and variation, voice clarity EQ/compression, coder-copy instructions; original Sound Library with 28 synthesized effects, optional music moods and timed cue copying. No emotion-trained voice guarantee.
+- Up to 20 reference images, reusable OBJ models, 10 ready-made 3D props, 5 vector environments, speech bubbles, lower thirds, and six extra sound effects (footstep, door, spring, rain, wind, click).
+- Optional local Blender 5.3.1 pack: real CPU Cycles 3D stills and short clips; editable safe shot JSON, beginner help and Render & Add to Video for original lossless moving frame assets inside a project. No separate Blender download in the planned bundled installer. 4K still option; dedicated Blender short clips up to Full HD. Native Studio retains 4K MP4.
+- Eco, Balanced and Detail preview and encoder CPU choices. Target 8 GB RAM; no forced reduction of final video resolution, FPS or selected quality. Actual 4K 25 FPS MP4 and real Blender 24 FPS orbit tests completed on the Main PC.
+- Give this text to your coder copies the Studio-specific brief; Open Code File, one-time protected preview confirmation, separate exact native export review, draft/completed project distinction and correct code/timeline/preview settings.
+- Updated beginner-friendly offline English guide and integrated version history on the Updates page. Browser-only demo supports code previews, not MP4 export, native Blender rendering or desktop updates.
+- Professional Rain and Forest Bird rigs (optional offline pack), authored two-character dialogue, gaze and hand-contact interaction; license attribution preserved.
+- 48 non-overlapping short cinematic shots with disk-backed frame cache; protected preview and native Full HD MP4/audiosync verified with 73 generated pages, 118 regression tests passed.
+- Red update notification in the module header when a newer official release is found. Startup and periodic check, manual release link; nothing installs silently.
+- Full offline runtime packs and the owner installer are separate from this public source release. No public binary redistribution claim.
 
-## Version 1.0.0 — 25 December 2026 (Initial public source release)
-- Guided New Project workflow: video title, style, quality, ratio, duration and FPS.
-- 2D and 3D-look (2.5D), HD / Full HD / 4K-class settings.
-- Copy AI Prompt, Paste AI Code, Save Draft and Save & Make Video.
-- Editor preview, timeline playback, Edit in Code, Download MP4 and Saved Projects.
-- Import existing authorized audio files and preview/export with voiceover.
-- Local-only backend, file protections, code validation, native consent for new executable code, and separate render worker.
-- Public GitHub repository and official, on-demand release checks.
-- Source-only release; installer, signed binary auto-updates and true 3D models are not included yet.
+## Version 1.0.1 - 25 December 2026 (public source)
+- Added the offline Roman Urdu User Guide and release notes.
+- Added Light/Dark theme switching, remembered locally.
+- Continued emerald brand bar, guided projects, code editor, export, and local security protections.
 
-## Safety note
-Review AI code before approving it on your PC. No update installs automatically until a trusted installer and release-signing process exist.
+## Version 1.0.0 - 25 December 2026 (initial public source)
+- Guided New Project workflow, title, video style, quality, ratio, duration and FPS.
+- 2D and 3D-look canvas animation, HD / Full HD / 4K-class dimensions, code editor, preview timeline, draft, MP4 and saved projects.
+- Local audio import and rendering, loopback-only backend, project file validation, consent and separate render worker.
+- GitHub source repository and official, on-demand release checks.
+
+## Release and safety status
+- Review executable code before native MP4 export. Protected preview does not automatically grant native file access.
+- Public installer redistribution requires third-party license and corresponding-source clearance. Independent signed automatic binary updates are not enabled. The browser demo remains separate from licensed desktop rendering.

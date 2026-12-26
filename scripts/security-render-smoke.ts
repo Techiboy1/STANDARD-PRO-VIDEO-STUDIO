@@ -1,16 +1,18 @@
+import {prepareLicenseFixture} from './license-test-fixture';
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 const parent=process.cwd();
 const root=fs.mkdtempSync(path.join(parent,'.security-render-test-'));
-const scripts=['project-loader.ts','trust-project.ts','render-core.ts','render.ts','render-worker.ts','render-launcher.ts'];
-const studio=fs.readdirSync(path.join(parent,'studio')).filter(n=>n.endsWith('.ts'));
+const scripts=['project-loader.ts','project-metadata.ts','video-code-input.ts','trust-project.ts','render-core.ts','shared-images.ts','blender-assets.ts','project-audio.ts','render-settings.ts','reference-image.ts','local-tools.ts','render.ts','render-worker.ts','render-launcher.ts','speech.ts','speech-plan.ts','synthesize-speech.py','speak-windows.ps1'];
+const studio=fs.readdirSync(path.join(parent,'studio')).filter(n=>/\.(ts|json)$/.test(n));
 const dirs=['scripts','studio','projects','projects/fixture','templates','assets','assets/audio','assets/images','output'];
 try {
   for (const d of dirs) fs.mkdirSync(path.join(root,d));
   for(const name of scripts) fs.copyFileSync(path.join(parent,'scripts',name),path.join(root,'scripts',name));
   for(const name of studio) fs.copyFileSync(path.join(parent,'studio',name),path.join(root,'studio',name));
+  prepareLicenseFixture(root,parent).activate();
   const conf={id:'fixture',title:'Silent security test',description:'Synthetic test',category:'Test',width:320,height:320,aspectRatio:'1:1',fps:10,durationSeconds:1,backgroundColor:'#000000',palette:{primary:'#111111',secondary:'#222222',accent:'#333333',surface:'#444444',text:'#ffffff',muted:'#666666'},audio:{musicMood:'none',musicVolume:0,masterVolume:0},sfx:[],subtitles:{enabled:false}};
   fs.writeFileSync(path.join(root,'projects/fixture/project.config.ts'),'export const projectConfig='+JSON.stringify(conf));
   fs.writeFileSync(path.join(root,'projects/fixture/scenes.ts'),"export const scenes=[{id:'silent',title:'Silent',duration:1,render:({ctx,width,height}:any)=>{ctx.fillStyle='#000000';ctx.fillRect(0,0,width,height)}}];");
@@ -42,5 +44,6 @@ await runRenderWorker({slug:'fixture',preset:'draft',fpsOverride:10,onProgress:e
   }
   for(const name of ['runner.ts','.studio-trust.json']){const f=path.join(root,name);if(fs.existsSync(f))fs.unlinkSync(f);}
   for(const d of [...dirs].reverse())if(fs.existsSync(path.join(root,d)))fs.rmdirSync(path.join(root,d));
+  const state=path.join(root,'.studio-license');if(fs.existsSync(state)){for(const name of ['state.dat','clock.dat']){const p=path.join(state,name);if(fs.existsSync(p))fs.unlinkSync(p);}fs.rmdirSync(state);}
   fs.rmdirSync(root);
 }

@@ -1,76 +1,207 @@
-# Complete User Guide — Standard Pro Video Studio
+# Complete User Guide | Standard Pro Video Studio
 
-## 1. Studio kya hai?
-Ye local, code-based video creation software hai. AI se animation ka code lo, Studio mein paste karo, video preview dekho aur MP4 nikalo. Video editing aur export aapke apne computer par hote hain. Internet sirf AI website istemal karne, initial setup aur GitHub updates check karne ke liye chahiye.
+## 1. Start here: you do not need to be a designer or coder
+This Studio turns complete video code into editable animation previews and MP4 videos. You can ask an AI assistant or a human coder for the code. Tell them your story in ordinary words; they do the coding. Studio handles the rendering on your computer. All basic editing, rendering, sound generation and the optional bundled Blender engine work locally. Internet is only needed when you use an external AI service or deliberately check for updates.
 
-## 2. Studio kaise kholna hai?
-Abhi source version chal raha hai. Developer setup mein Node.js/npm, FFmpeg aur FFprobe zaroori hain. Setup ke baad browser mein http://127.0.0.1:3000 khulta hai. Roz video banane ke liye terminal commands ki zarurat nahi. Windows one-click installer baad mein finalize hoga.
+### Where do you want to go?
+- Make a new video: New Projects > Give this text to your coder > + New Project.
+- Continue unfinished work: New Projects > Resume Draft.
+- Open a finished video: Saved Projects > Editor, Edit in Code or MP4.
+- Add your photos or logos: Code screen > Reference Images > Browse Images.
+- Edit motion or timing: Code screen > Timeline & Graph.
+- Reuse a 3D model: Code screen > Asset Library.
+- Create real rendered 3D shots: Code screen > Blender 3D.
+- Test voices, feelings, facial expressions or sounds: Code screen > Voice Studio.
+- Watch or export: Code screen > Save & Make Video > Preview > Export MP4.
+- Learn about updates: Updates & User Guide > Updates.
+- Read instructions: Updates & User Guide > User Guide.
 
-## 3. Upar ke modules
-- New Projects: Nayi video banane ki jagah.
-- Saved Projects: Pehle banaye hue drafts aur exported MP4.
-- Updates & User Guide: Official update check, release notes aur ye guide.
-- Light/Dark: Upar Standard Pro by Techi ke paas theme badalne ka button hai. Choice isi browser mein yaad rehti hai.
+## 2. Computer requirements and offline setup
+The Studio's minimum target is an 8 GB RAM, 64-bit Windows 10/11 computer with a four-core CPU. 16 GB or more is recommended for larger projects. The lightweight built-in CPU 2D/3D engine does not require a dedicated GPU. Blender's interactive interface has its own GPU/driver requirements, and heavy 3D scenes may need more memory. Rendering can take time even when playback is smooth.
+The local workspace includes Node.js, Python/Piper voice models with offline phoneme alignment, FFmpeg/FFprobe and a separately loaded optional Blender pack. The Main PC has a verified local pack. The public source release does not include the offline runtime binaries. A full offline owner-only installer may be built separately; public distribution requires third-party rights and corresponding-source clearance. The source workspace currently opens locally at http://127.0.0.1:3000.
 
-## 4. Nayi video ka project
-New Projects select karo. Plus wala New Project button dabao. Video Title mein apni video ka naam likho. Ye naam folder aur editor mein use hota hai.
+## 3. The top bar and project modules
+- New Projects shows unfinished projects and the New Project button.
+- Saved Projects shows successfully exported projects and last MP4s.
+- Updates & User Guide shows the current version, update button, version history and this guide.
+- Back and Forward move between screens. Light/Dark changes the theme and remembers your preference locally.
+- Before leaving an edited project, choose Save Draft to preserve unsaved code.
 
-## 5. Animation style
-2D: Flat drawings, text, charts, characters aur motion graphics.
-3D-look (2.5D): Perspektive, layers, lighting aur camera movement se depth jaisi feel. Actual 3D mesh/360 degree object engine abhi included nahi.
+## 4. Make your first video in six easy steps
+1. Open New Projects and click Give this text to your coder. The complete Studio-specific instructions are copied to your clipboard.
+2. Open your preferred AI assistant or send the text to your coder. Paste it. The coder will ask for your story, style, characters, language, length, FPS, aspect ratio, voice and sound preferences.
+3. In Studio, click + New Project. Enter a video title and choose FPS, then click Create Project.
+4. In the Code screen, replace the placeholder with the complete TypeScript file the coder gives you. Use Ctrl+A then paste; if you have a .txt, .ts or .json file, click Open Code File.
+5. Click Save & Make Video. On the first preview of this project, choose Yes only for code you trust. The protected preview opens and you can watch, scrub or edit it.
+6. Click Export MP4, select encoding quality, codec and PC performance, review the exact code for native export if requested, then choose Review & Queue Export or Queue Render. On Export Complete, click Download MP4.
 
-## 6. Video quality aur ratio
-- HD: landscape 1280 × 720.
-- Full HD: landscape 1920 × 1080.
-- 4K: landscape 3840 × 2160. Zyada processing aur RAM lagegi.
-- 16:9: YouTube, landscape ads.
-- 9:16: Shorts, Reels, WhatsApp Status.
-- 1:1: Square post.
-- 4:5: Portrait social post.
-Studio selected ratio ke mutabiq resolution khud adjust karta hai. New Project dialog mein exact pixel resolution dikhti hai.
+### Example request to your coder
+"Make a 20-second 3D cartoon in 16:9 Full HD at 24 FPS. Ali and Sara meet in a park and speak Pakistani Urdu. Ali is happy, Sara is curious. Use Roman Urdu captions, no background music, and a bird sound at the start. Make the characters walk naturally, with changing camera angles and matching mouth and facial expressions. Give me the complete Studio-compatible TypeScript code."
+You may describe an ad, a story, an explainer or any other original visual idea. You do not have to write code yourself.
 
-## 7. Duration aur FPS
-Duration video ki total seconds hai, 1 se 600 seconds. FPS video ke frames per second hain. 24 FPS cinematic, 30 FPS standard smooth video, 60 FPS bohot smooth lekin heavy render. Pehle HD/24 FPS par test karna behtar hai. Settings complete hone par Create Project dabao.
+## 5. Video quality, FPS and duration
+FPS is frames per second: 24 FPS looks cinematic, 25 FPS is also common, 30 FPS looks smooth, and 60 FPS needs more processing. The New Project screen asks for title and FPS; the full video code defines the final actual resolution, aspect ratio, FPS, duration and visual style.
+- HD landscape: 1280 x 720.
+- Full HD landscape: 1920 x 1080.
+- 4K UHD landscape: 3840 x 2160.
+- 16:9 landscape for YouTube; 9:16 vertical for Shorts/Reels/Status; 1:1 square; 4:5 portrait.
+- Duration means total seconds. All scene durations must add up to the project duration. The engine permits bounded projects up to four hours, but long 4K videos require significant render time and disk space.
 
-## 8. AI se code kaise lena hai?
-Code screen par Copy AI Prompt dabao. AI chat mein prompt paste karo aur apni video ka idea likho.
-Misal: "15 second ki product explainer video, pehle title, phir product ki 3 khas baatein, aakhir mein contact."
-AI ko exact settings aur duration ke mutabiq SceneDefinition code dena hoga. Sirf drawing aur scene logic. Unknown code jo files, network ya terminal commands chala raha ho, use approve mat karo.
+## 6. Performance settings for your PC
+Open the Preview screen and use the Preview performance selector.
+- Eco: 640-pixel longest edge, up to 15 FPS preview presentation. Good for rough checks or a slow computer.
+- Balanced: 960-pixel longest edge, up to 30 FPS preview. Default 8 GB target.
+- Detail: 1280-pixel longest edge, up to 60 FPS preview. Useful on faster hardware.
+These settings change the preview only. The real final MP4 retains the code's actual dimensions, FPS and duration.
+In Export MP4 > PC performance, Eco uses 2 encoder threads, Balanced 4, Detail 8. Choosing Eco does not automatically lower final resolution or selected encoding quality; it may take longer. Draft encoding is fastest; Balanced is normal; High is for the final detailed output. Only one render runs at a time.
 
-## 9. Code paste aur advanced files
-Scene Code box mein AI ka scene code paste karo. Agar pehle se placeholder code ho to Ctrl+A karke replacement paste karo. Show advanced files se project.config.ts aur subtitles.ts bhi edit kar sakte ho. Scene durations ka total project duration se match hona chahiye. Ek complete three-file JSON bundle bhi supported hai.
+## 7. Code screen and safe preview
+The main Video Code tab is where you write or paste a complete TypeScript video. Show advanced files displays project.config.ts, scenes.ts and subtitles.ts for coders. A valid complete bundle exports projectConfig, scenes and subtitles. Use only the documented Studio helpers imported from ../../studio.
+- Open Code File: loads a code file without immediately executing it.
+- Save Draft: validates and saves the work without running the preview.
+- Save & Make Video: validates, saves and opens the protected video preview.
+- Trust pasted code?: first-time in-app permission for the protected preview. Yes opens the preview; No keeps the draft. Subsequent edits in that project do not repeat preview permission.
+- Native MP4 export: a separate, exact-code review is required before the unrestricted native renderer executes code. Review only trusted code. Protected preview permission is not unrestricted Windows access.
+If a code error appears, copy the exact error to your coder and request a complete corrected file. An invalid save does not silently replace the last valid source.
 
-## 10. Audio kaise lagana hai?
-New video silent hoti hai. Apni authorized WAV, MP3, M4A, AAC, FLAC ya OGG voiceover file hai to Import Audio select karo. 100 MB limit hai. Studio existing file use karta hai. Guided projects mein audio automatically configuration mein attach hoti hai. Purane manually coded projects mein advanced file reference chahiye ho sakta hai. Built-in generative AI voice/model abhi separate feature hai; current version imported audio ko preview aur export mein use karta hai.
+## 8. Add and edit motion: Timeline & Graph
+In the Code screen, click Timeline & Graph.
+- Add Motion Track: create a named animated value.
+- Glide, Bounce, Zoom, Fade and Hold: ready-made starting motion curves.
+- Keyframes: specify time in global seconds, a value and easing.
+- Apply to Video Code: inserts the editable motion graph into the current code.
+The coder must use motion('track name') in the scene. A track that is not read by scene code does not automatically move an object. On the Preview screen the actual scene cuts, transition types and durations follow the validated video code.
 
-## 11. Save Draft aur Save & Make Video
-Save Draft se code validate ho kar project mein saved ho jata hai, bina preview run kiye. Save & Make Video se code save, check aur video editor ke liye tayyar hota hai. Naye ya badle code par Windows ka approval box aayega. Sirf code ko review karke trust ho to Yes karo. No karoge to draft saved rahega, execute nahi hoga. Ye confirmation aapki files aur PC ko unknown code se bachane ke liye hai.
+## 9. Add photos and artwork: Reference Images
+In the Code screen, use the right-side Reference Images panel.
+Click Browse Images or drag and drop one or more PNG, JPG or WebP files. Maximum 20 numbered slots, up to 10 MB per input image. Studio normalizes images locally. Slot numbers are stable. Tell your coder which numbered image is the reference for which scene. They can use drawReferenceImage for an optional image or requireReferenceImage for a required slot. Missing required reference images produce an error. An uploaded picture is not automatically interpreted as a new 3D animation.
 
-## 12. Editor ka istemal
-Editor mein preview, Play/Pause, timeline scrubber, start/previous/next frame, mute aur subtitle controls use karo. Video ka koi text ya scene badalna ho to Edit in Code dabao. Changes paste/edit karke phir Save & Make Video dabao. Approved code badalta hai to approval dobara chahiye.
+## 10. Reusable models and graphics: Asset Library
+In the Code screen, click Asset Library. Import a local .obj geometry file up to 100 KB. Save it in the reusable library (up to 20 models); click Insert in Code if the scene should use that model. Only geometry is imported, not external textures, scripts or unsupported rig formats.
+Studio also includes ready-made code tools:
+- 2D worlds: forest, city, room, beach and space; office, store, classroom, kitchen and stage.
+- Native stylized 3D characters, animals, world geometry, camera and articulated poses.
+- Ten built-in 3D props: phone, laptop, chair, desk, car, tree, house, shop, parcel and lamp.
+- Graphic overlays: speech bubble, lower third and callout.
+- Motion: walk/run pose, planted-foot contact, turn, jump, landing, grip, wave, expressions, keyframes and easing.
+- Camera, lighting, shadows, materials, perspective, fog, particles, transitions and color grading.
+Tell the coder what you want to see. They use the correct helpers in the scene code. You do not have to manually model a character. Native 3D is stylized; different code and proper character motion are needed for professional results.
 
-## 13. Final video export
-Editor ke neeche Download MP4 button dabao. Encoding Quality choose karo. Draft jaldi banta hai; Balanced aam use ke liye; High detailed final export ke liye. FPS verify karo aur Start Render dabao. Progress mein frames aur percentage dikhegi. PC busy ho sakta hai. Zarurat ho to Cancel dabao; ek waqt mein ek render allowed hai.
+## 11. Real rendered 3D: Blender 3D
+In the Code screen, click Blender 3D. Pack Ready means the optional local Blender engine is installed in this workspace.
+- Product, Robot, Abstract, Bird and Cutaway Presets: ready-made starting scenes. Custom preset opens editable JSON for any original scene your coder authors using the supported 3D shapes, materials, lighting and keyframes.
+- Output: Still creates a PNG image; Clip creates a short moving 3D shot.
+- 3D model: sphere, cube, torus or robot. Material: matte, metal or gloss. Lighting: studio, warm or cool. Object/Stage colors control the model and stage.
+- Motion: static, orbit (camera moves around the model), turntable (model rotates). Clips are 1, 2 or 4 seconds at 24/30 FPS. Resolution 360p, 480p, 720p, 1080p; 4K is a still-only option in this companion tool.
+- Render quality: Draft (fast test), Balanced, High (more samples). Start small on an 8 GB PC.
+- Render Blender Shot: create and download a PNG picture or a separate MP4 (talking bird includes the exact local speech). Add a downloaded PNG through Reference Images if needed.
+- Render & Add to Video: choose Clip first. This saves actual lossless Blender frame pages inside the current project, ready for main Studio scene code.
+- Copy Blender scene instructions: gives your coder the exact generated manifest. They include its page names in requiredImages and use drawBlenderClipFrame in your video scenes. Studio can then render the original Blender motion with captions, voiceovers, effects and transitions. The source resolution remains the actual rendered resolution.
+- Paste JSON shot code: an alternative for coders to provide exact safe JSON shot settings. This is different from the main TypeScript video editor. No arbitrary Python or .blend file execution is accepted.
+- Cancel render: cancels an in-progress Blender shot. Generated frames stay on disk; only up to four decoded pages are held per frame. Project cache limit is 2 GB, 1536 pages and 6 billion stored pixels. Use up to 48 short shots (1, 2 or 4 seconds) or mix native scenes. Longer, higher-resolution rendering is slower, and the disk limit still applies; generic MP4 import is not yet supported.
+Additional controls: Aspect ratio (landscape, vertical or square), Camera framing (wide, medium, close or detail), Dolly (camera moves closer), Truck (camera moves sideways), depth-of-field background blur and facial emotion. If using Bird > Talk, enter the speaker, caption, language, voice and delivery emotion; the tool generates the real audio first and drives the beak or custom named mesh morph from the voice model's actual phoneme timing and audio waveform. Copy Blender scene instructions includes the exact dialogue asset; your coder must reuse it at the scene start, not generate a second voice. The 8 GB project memory check runs before rendering; completed frames and measured remaining time are shown during the render. Custom scenes use the coder's exact camera and object keys. The tool remains bounded, not arbitrary script execution. Blender uses actual CPU Cycles materials, lights, shadows and reflections. It is not loaded when the normal Studio is started. Every complex shot must be deliberately authored and rendered.
+- For other cartoons, products, architecture, educational and technical videos, use Custom preset. Ask your coder to define models, shapes or mesh geometry, group joints, animated object transforms, camera shots and light settings in safe Blender JSON. The coder can also create custom facial shape keys, wood/fabric/stone/metal/feather surface details, optical focus and bind the mouth shapes to the actual offline speech waveform using speechRig. This is an authored rig workflow; detailed textures, real-world models and advanced facial acting need good authored assets. It does not generate a complete realistic film from a story alone.
+- When using a talking Custom scene, use the exact copied speech file with its matching rendered frames. Do not stretch, loop or recreate the talking clip; render a new one if timing or dialogue changes. Use captions only on that scene in the main timeline. Use ordinary native subtitles/dialogue for other scenes.
 
-## 14. Download aur Saved Projects
-Export complete hone par verified playable MP4 aur preview dikhega. Download MP4 dabao; browser file save karega aur Saved Projects module khul jayega. Saved Projects mein title search, Edit in Code, Editor aur MP4 download options hain. Draft ka matlab abhi final export nahi hua. Download last export purani exported file ko bhi use kar sakta hai; naye changes ka MP4 chahiye to dubara render karo.
+### Automatic Cinematic Skill from your normal video code
+Ask your coder for one complete Cinematic Skill video file using the copied coder instructions. Paste it into Video Code and click Save & Make Video, exactly as usual. There is no new module or button to learn. Studio reads the special JSON shot plan from the code, renders the requested Blender clips in order, uses the existing offline voice alignment, and inserts the real image pages and matching audio into your editable project. Repeat Save & Make Video reuses identical verified shots; changed shots are rendered again. Save Draft saves only the code, not expensive Blender work. Watch the real progress text. For custom characters, the coder can bind facial morphs to blink, gaze, eyebrow, smile and speech curves. The engine is code-driven; detailed characters and scenes still need carefully authored models and motion. The 8 GB project memory budget limits the total pre-rendered Blender pages; split larger projects or combine selective Blender shots with native scenes. Browser demo cannot perform the local Blender step.
 
-## 15. Updates check
-Updates & User Guide module mein Updates tab select karo. Check for updates dabao. Official GitHub release check hoga. Latest version available ho to release ka link milta hai. Release Notes tab naye features aur important changes batata hai. Installer aur signed automatic update process baad mein aayega. Abhi koi file apne aap install nahi hoti.
+## 12. Test voices and feelings: Voice Studio
+In the Code screen, click Voice Studio > Voices & Dialogue.
+1. Enter Speaker name (for example, Ali). Select Language: Pakistani Urdu, US English or British English.
+2. Select Voice: Male, Female or Cartoon style. Six local neural voices are available; cartoon style changes delivery using the model's controls.
+3. Caption on video is what viewers read. Words to speak is what the model says. For Urdu, write spoken words in Urdu script; the caption may be Roman Urdu.
+4. Feeling / face: neutral, happy, sad, angry, surprised or curious. This sets facial-expression timing for the named actor and adjusts voice delivery. Pitch changes how high/low it sounds; Speed changes speaking pace; Pause after adds silence between dialogue lines. Optional natural, warm, energetic, deep and cartoon delivery presets provide starting values. Voice clarity adds gentle voice-only EQ and compression.
+5. + Add Speaker / Dialogue creates additional lines, up to eight per audition. Keep a speaker's voice and accent consistent; change the speaker name for a different voice.
+6. Generate & Listen creates an actual offline voice audition and measures each unpadded voice's duration. Play the sample. Download WAV sample if you want to hear it outside Studio.
+7. Copy Voice Instructions copies the exact measured dialogue cues, names, language, spokenText, caption, emotion, pitch/rate and recommended timing. Give that text to your coder with the story. They keep the timings and use mouthForSpeaker and emotionForSpeaker on the correct characters.
+8. Copy Voice + Sound Instructions includes the optional sound/music cue settings too. Paste the resulting complete video code from the coder into the main Video Code tab, then Save & Make Video.
+If the coder has already provided suitable dialogue in the main video code, Voice Studio is optional. Facial expression follows the speaker's timed emotion and the six bundled aligned voice models supply measured sound timing. Studio maps the timing to lip shapes (closed, open, round, wide or narrow) with acoustic fallback for unmatched sounds and keeps silent characters closed. Generate & Listen shows whether the line used model-timed or acoustic lip sync. Native Piper pronunciation variation, pace, sentence pauses, pitch and EQ improve delivery; these are not a truly emotion-trained human acting model and perfect pronunciation or lip sync cannot be guaranteed.
 
-## 16. Error aaye to kya karna hai?
-- Project not trusted ya approval pending: Code screen par ja kar review aur Save & Make Video karo.
-- Invalid import/syntax: AI se error ke saath corrected code lo; existing source invalid save se replace nahi hota.
-- Duration mismatch: Scenes ki durations project ki total duration ke barabar rakho.
-- Render slow: HD, 24 FPS aur Draft settings par check karo.
-- FFmpeg unavailable: Developer setup mein FFmpeg aur FFprobe install/path verify karna hoga.
-- Audio import failed: Supported existing audio format aur size check karo.
-- GitHub unavailable: Internet check karo aur update dobara check karo. Local video creation isse affect nahi honi chahiye.
-- 4K performance: Kam RAM/CPU par pehle lower resolution test. 4K har PC par real-time preview guarantee nahi.
-- Preview ke baad blank aaye to Code Editor mein current project config aur scene code review karo.
+## 13. Animal sounds, nature, objects and music: Sound Library
+In the Code screen, click Voice Studio > Sound Library.
+- Sound category: Animal sounds, Nature sounds, Objects and actions, Cartoon and motion.
+- Sound effect: select the desired original synthesized effect. For example, dog bark, cow moo, rain, thunder, ocean waves, phone ring, knock, footsteps, whoosh, spring or impact.
+- Effect volume and Effect pitch adjust the selected sound.
+- Place sound at (seconds): global video time where this sound should begin. Listen Sound lets you hear a short preview.
+- Add Sound Cue: saves that timed effect in the current list. Remove deletes only that cue.
+- Original background music: none, calm, cinematic, uplifting, energetic or tech. Music level controls volume. Listen Original Music previews the original procedural mood. Choose none for a silent background.
+- Copy Sound Instructions: gives the coder exact sound IDs, timing, volume, pitch and music settings.
+These 28 sound effects and original music moods are built-in synthesized simulations, not recorded natural audio or copyrighted songs. Do not ask the coder to recreate a protected song. Keep voiceoverVolume, musicVolume, sfxVolume and masterVolume independent. If no voice or music is wanted, the code should keep that scene silent. Arbitrary licensed recordings are not included; imported local audio must be authorized and match the documented audio fields.
 
-## 17. Files aur backup
-Aapke original project code local projects folder mein, imported audio local assets folder mein aur MP4 output folder mein hoti hai. In teen folders ka backup rakho. GitHub par public software source hai, private videos ya projects nahi. Windows reinstall ya drive delete hone se pehle backup zaroor lo.
+## 14. Preview and final MP4 export
+After Save & Make Video, watch the Preview. Use Play/Pause, timeline scrubber, previous/next frame, captions/audio toggle and scene buttons. Edit in Code returns to your source; Save as Draft keeps the unfinished work.
+Click Export MP4. Choose Draft, Balanced or High encoding quality; H.264 / AVC for broad phone and WhatsApp compatibility, H.265 / HEVC for smaller files but slower processing; choose CPU performance. The displayed resolution, FPS and duration come from the actual reviewed project. Review native code if prompted; render queue progress shows percentage, frames and estimated time. Cancel if necessary. When Export Complete appears, Download MP4. Completed projects appear in Saved Projects. If you change code after exporting, render again for the new version.
 
-## 18. Security aur limitations
-Studio apne PC ke liye hai; LAN/WAN par share ya port forward mat karo. Admin mode mein chalane ki zarurat nahi. Verified code review ka meaning hai approval us exact saved bundle ke liye hai; full hostile-code sandbox abhi nahi. Sirf trusted AI code aur authorized media use karo. True 3D, built-in AI voice generation, Windows installer aur signed automatic binary updates future milestones hain.
+## 15. Drafts, saved projects and backup
+New Projects > Resume Draft reopens unfinished work. Delete Draft/Project asks for confirmation. Finished projects: Saved Projects > Edit in Code, Editor or MP4. Delete removes the project from the active list with recovery handling; exported MP4s remain protected. Never delete while a project is rendering.
+Back up local projects (including their references and generated Blender assets), assets/audio, assets/images and output. Keep owner license keys and private project files out of the public repository. Public source releases are different from customer videos and owner keys.
+
+## 16. Updates and release notes
+Open Updates & User Guide > Updates. The current version is shown first. Studio checks official stable GitHub releases on startup and periodically; click Check for updates to refresh. Below the button, Release Notes lists changes by version and identifies local unreleased workspace additions. User Guide is the second tab. The signed binary installer updater is not enabled yet; nothing installs silently. The online demo allows browser preview only, not desktop Blender/Voice Studio backend, desktop updates or MP4 export.
+
+## 17. Troubleshooting
+- Code syntax error: copy the exact error to the coder. Replace the full code or Open Code File; do not paste an incomplete fragment.
+- Preview blank: check project config, durations, scene render functions and required references/assets.
+- Voice does not speak: check voice ID, language, proper Urdu spoken text and dialogue length. Use Voice Studio to measure and listen before rendering.
+- Mouth or face is wrong: tell the coder to pass the exact named speaker to mouthForSpeaker and emotionForSpeaker and define emotion in the cue.
+- Blender Pack unavailable: restart Studio if installed; normal tools still work. The optional offline Blender pack must be present.
+- Blender render slow or frame budget exceeded: choose Draft, shorter clip or smaller source resolution. High-resolution source frames cannot be faked by upscaling.
+- Final export blocked: review the exact trusted code, ensure no active render, and check messages. Do not bypass review.
+- GitHub check fails: retry with internet; local editing and rendering still work.
+- PC feels slow: Eco Preview and Eco encoder threads reduce workload without changing code-defined final resolution. Heavy projects may take longer.
+
+## 18. Quality, safety and support
+Studio renders authored content, not automatic cinema-quality AI footage. Good videos depend on detailed scene code, assets, animation, camera, dialogue and the chosen renderer. Actual 4K native export, local Urdu/English voice timing, optional real Blender shot composition, and representative previews/MP4s have been tested; full arbitrary long projects and every expressive accent are not certified. Keep the loopback Studio local, use authorized assets, and never approve untrusted native code. Public installer redistribution review and signed automatic updates remain pending.
+Support: Standard Pro by Techi | Call / WhatsApp 03399012829.
+
+
+
+
+
+### Native Story Stage (no Blender required)
+
+Use this for original clean-outline TV-style cartoons or shaded native 2D animation. The coder can now use named reusable characters, scene motion keys, natural blink/gaze, walk-contact timing and speech-driven mouths through the normal **Video Code** editor. No additional button or download is needed.
+
+1. Click **New Project** and choose your title/FPS.
+2. Click **Give this text to your coder** and ask for a Native Story Stage cartoon with appropriate characters, scenes and dialogue.
+3. Open the complete code file with **Open Code File**, then click **Save & Make Video**. Review trusted code, preview, and choose **Export MP4**.
+4. The code can switch between **drawStoryStage2D** (clean cel or shaded) and **drawStoryStage3D** (native stylized mesh rendering). Define the same character ID and appearance for every scene. Use exact dialogue speaker IDs. The native stage uses offline voices, caption timing and existing music/SFX automatically when authored in projectConfig and subtitles.
+5. Optional Blender multicharacter shot: code can define a cast of up to four original crow/parrot/pigeon/chick rigs with distinct colors, positions, expressions, camera focus and motion keyframes. It is optional; native video does not require Blender. One speaking cast actor per shot must match its real speech cue. The same existing one-paste cinematic plan works.
+
+Native 3D is CPU-rendered stylized geometry, not photorealistic or a text-to-video model. Detailed scene assets, motion authoring and human-quality voice acting still determine quality; we do not claim reference-film fidelity. The existing Blender atlas budget and 8 GB target still apply. Native detailed 3D has a bounded object budget; keep shots to one or two detailed birds or small casts on basic PCs.
+
+## Native depth-rendered 3D (no Blender required)
+
+The default Native Story Stage 3D now uses a real opaque per-pixel depth buffer, perspective-correct vertex lighting, near-plane clipping, and a directional shadow map. Native `drawDepthScene3D` is an optional low-level renderer for custom opaque 3D meshes. The original `drawMeshScene3D` painter remains available for legacy/transparent/wireframe content. Native Story Stage supports original detailed batched forest/courtyard/room/beach/space geometry, rounded boxes, distinct bird feather meshes, and separate native 2D animation.
+
+- Use **Give this text to your coder**, request native 3D or optional Blender. The coder returns one complete code file. **Open Code File** > **Save & Make Video** > review > **Export MP4**.
+- Example: drawStoryStage3D(ctx,width,height,{place:'city',time:sceneTime,actors,renderer:'depth',detail:'rich',shadows:true,mouthForSpeaker,emotionForSpeaker}). Native depth is default; explicit `detail:'simple'` reduces scene geometry; `shadows:false` disables cast shadows for slower PCs. `renderer:'legacy'` is explicit and uses the older painter (simple set). Use `drawStoryStage2D` for flat or shaded TV-style animation.
+- Low-level: drawDepthScene3D(ctx,width,height,objects,{camera:{position:[3,2,6],target:[0,1,0],fov:45}, lightDirection:[-1,2,1],ambient:.35,shadows:true,shadowResolution:512,shadowStrength:.4}). Object materials support opaque colors, smooth mesh normals, roughness, metalness, emissive and optional analytic PBR. Transparent and wireframe objects fail clearly; use legacy painter for those. This is a CPU rasterizer with real depth and shadow maps, not ray tracing, GPU rendering or photorealistic assets.
+- The pixel surface follows the actual preview/export canvas; native depth supports up to 4K pixel budget (8.4 million pixels) and 128 opaque objects/50K source vertices/50K faces/100K triangles. High resolution and complex scenes can take longer on 8 GB RAM. 2D and legacy renderers remain unchanged.
+- Optional Blender uses real Cycles materials, lighting, shadows and upgraded tapered feather geometry, named cast and exact dialogue timing. One-paste Cinematic Skill still prepares clips automatically. Its existing bounded atlas budget applies; it is not a whole-film unlimited Blender workflow.
+
+## Professional offline character rig library (optional Blender)
+
+The normal code editor can now select actual licensed professionally sculpted characters, not just basic procedural models: Rain (human) and Forest Bird (detailed feathered bird), from Blender Studio. These are bundled reviewed data-only rigs, with real skeleton/face controls and original materials. No paid service, extra download for the customer or external add-on is required when the ready pack is bundled.
+
+1. Click New Project > Give this text to your coder. Ask for a library-character shot and tell the coder the actor name, motion, feeling and dialogue.
+2. Open the complete TypeScript file and click Save & Make Video. The same one-paste cinematic plan automatically prepares the real Blender shot.
+3. Optional manual creative tool: Blender 3D > Character preset > Offline character rig > Rain or Forest Bird. Choose draft first, camera framing, action and emotion. The fixed source appearance is preserved; color/material controls apply to basic models, not the pre-rigged asset.
+4. Talking clips generate local voice first and animate the actual jaw/beak with matching phoneme/waveform timing. Movement presets are authored for this rig; supported gestures include idle, react, wave, walk, talk. One actor per library shot for now. Facial/motion quality is still bounded; human acting and arbitrary interactions are not automatically guaranteed.
+5. Each rendered character shot contains a small visible Blender Foundation / CC BY 4.0 creator credit; this is attribution for the free models, not a paid service. Keep this credit in redistributed videos.
+
+The optional Blender engine still uses bounded 1/2/4-second atlas clips. Larger and more detailed rigs take longer on 8 GB RAM. For native cartoons continue to use drawStoryStage2D or drawStoryStage3D. Read the third-party attribution record in the workspace documentation before distributing any installer.
+
+## Professional two-character interaction (one code file)
+
+Use the same **Give this text to your coder** > **Open Code File** > **Save & Make Video** workflow. The optional offline Blender engine can now instantiate two independent professional library characters in the same shot, including two copies of Rain. Rain costumes may be tinted independently while preserving original textures. Forest Bird retains its original materials. No additional paid service or external download is required for the local pack.
+
+- Two unique named actors, rig IDs rain/forest-bird, world position [x,y,z] in meters, scale, yaw in degrees, action and emotion. Keyframes can change position, yaw, body action and emotion at shot-local times. Use named lookAt to turn head/eyes toward another actor. Human rigs also have bounded reach, hug and handshake poses with named target. Handshake actors must name each other and be in handshake action at the same time. Position characters within physically reachable distance; the system reports an explicit error instead of stretching limbs out of range. Finger interlocking, collision/cloth simulation and production-quality choreography are not automatic. Hug uses authored wrist targets, not automatic full contact physics.
+- For a human actor use optional costumeColor (six-digit hex) to tint the top material. Bird and human scales are bounded; use standard-sized human models, enlarge the small bird deliberately when needed.
+- Use a dialogues array of short, nonoverlapping, exact named actor slots, each with voice/language/text/start/end/emotion. The renderer synthesizes actual audio first and drives only the active rig's jaw/beak using its measured mouth family. A character may wave or walk while speaking. Caption-only subtitles go at the correct global time; no duplicate native speech. One verified combined dialogue WAV per shot remains separate from music/SFX. No claim of perfect lip geometry or real emotion-trained acting.
+- Choose optional Blender 3D > Cast preset or provide the exact library-cast JSON in the one-paste cinematic block. Native 2D/native depth 3D remain independent. The current 8 GB-friendly cast is limited to two professional rigs per shot and short 1/2/4-second Blender atlas clips. Rich rigs can be slow; start at 360p Draft. CC BY 4.0 creator credit is rendered automatically for each distinct library model.
+
+## Update notification
+
+A red dot beside the desktop module selector means a newer official GitHub release was found. Click it to open Updates & User Guide; use Check for updates to refresh. Studio checks on startup and every six hours while open. Updates are optional and require internet; creation and export remain offline. Nothing installs automatically. The online demo does not check desktop updates.

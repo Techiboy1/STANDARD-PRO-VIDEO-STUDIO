@@ -1,0 +1,5 @@
+{
+  "en-US": {"Male":"en_US-joe-medium.onnx","Female":"en_US-ljspeech-medium.onnx"},
+  "en-GB": {"Male":"en_GB-northern_english_male-medium.onnx","Female":"en_GB-cori-medium.onnx"},
+  "ur-PK": {"Male":"ur_PK-fasih-medium.onnx","Female":"ur_PK-aegis_female-medium.onnx"}
+}

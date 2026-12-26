@@ -49,7 +49,7 @@ export function DocsView() {
               Workspace Documentation
             </h1>
             <p className="text-[14px] text-[#AAB5BF] mt-1">
-              Architecture blueprint, AI prompt contract, and step-by-step Roman Urdu guide.
+              Architecture blueprint, AI prompt contract, and step-by-step English guide.
             </p>
           </div>
 
@@ -74,7 +74,7 @@ export function DocsView() {
                   : 'text-[#AAB5BF] hover:text-white'
               }`}
             >
-              Roman Urdu Guide
+              English Guide
             </button>
           </div>
         </div>

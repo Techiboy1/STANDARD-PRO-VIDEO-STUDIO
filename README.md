@@ -1,47 +1,52 @@
 # Standard Pro Video Studio
-
 ![Studio mark](public/studio-mark.svg)
 
-A local-first, code-driven video creation workspace for Windows. Choose a project title, resolution, aspect ratio, duration and FPS, paste AI-generated scene code, preview it in the editor and export H.264 MP4. Built for Standard Pro by Techi.
+Version 1.0.2 (public source). A local-first Windows, code-driven video creation workspace. Paste authored video code, preview it in the editor, and export MP4 locally.
 
 ## Features
-- Guided new project: 2D and **3D-look (2.5D)** animations, HD/Full HD/4K-class pixel dimensions, 16:9, 9:16, 1:1, 4:5.
-- Copy a project-specific AI prompt, paste scene code, save a draft or Save & Make Video. Optional configuration and subtitles files remain editable.
-- Live local Canvas preview, playback, timeline and Edit in Code. Export using FFmpeg and revisit saved projects.
-- Import existing authorized voiceover/audio (WAV, MP3, AAC, M4A, FLAC, OGG), with simple audio-aware preview and export.
-- Local-only HTTP listener, safe paths, validation before saves, owner-confirmed exact code trust, separate render worker and verified export.
-- On-demand official GitHub release checks. Signed installer/update delivery is a future packaging milestone; no unsigned update executes.
+- Native 2D and depth-rendered stylized 3D, timed character motion, camera, lighting, motion graphics, timeline and transitions.
+- Optional offline Blender Cycles short shots, named professional character rigs and two-character scenes, and disk-backed cinematic shot preparation. Up to 48 short non-overlapping shots per plan; memory and disk limits apply.
+- Six supported local English/Urdu male/female neural voices with measured dialogue timing, separate audio, subtitles and original procedural sound effects; voice models/engine are separate local packs.
+- Code-driven Full HD / native 4K MP4, reference gallery, drafts and completed projects.
+- Red update badge for newer official GitHub releases. Editing and rendering are offline; release checks require internet. No automatic binary installation.
 
 ## Run from source
-Current source build requires a supported modern Node.js runtime (Node 22.13+ or 24/26; tested Node 26), npm, FFmpeg and FFprobe on PATH. Internet is needed to install dependencies initially and check releases; ordinary creation/rendering stays on the PC. Python is not required by this engine; a future Windows installer may bundle it for supported local AI/media workflows.
+Requires modern Node.js, npm, FFmpeg and FFprobe. For offline speech and optional Blender shots install separately obtained compatible local engine packs. The public repository excludes proprietary owner signing material, activation state, runtime binaries/model checkpoints, personal projects, outputs and private QA files. The desktop verifies signed machine-bound licenses with a public verification key. No private signing key or owner license generator is included.
 
 ```powershell
 npm ci
 npm run build
 npm start
 ```
-Open http://127.0.0.1:3000. Development: `npm run dev`. The one-click Windows installer is not included in this source release yet.
+
+Open http://127.0.0.1:3000 and activate with an authorized license. The app runs on loopback only. The public release is source-only: public installer redistribution requires third-party license and corresponding-source clearance.
+
+## Browser preview demo
+```powershell
+npm ci
+npm run build:demo
+npm run preview:demo -- --port 3001
+```
+The browser demo is for preview/testing, not desktop MP4 export or offline Blender/voice-pack rendering. It uses browser storage and browser speech where supported. It has no desktop update or activation routes. The linked Vercel project builds this separate demo, not the local backend. Use hosting consistent with its plan terms.
 
 ## Make a video
-1. **New Projects → + New Project**, select title, style, video quality, ratio, duration and FPS.
-2. Copy AI Prompt, add your idea to the AI, and paste the returned scene code. Advanced files are optional.
-3. Click **Save & Make Video**. Read the exact Windows code review prompt and approve only code you actually trust. Unapproved code stays saved and cannot execute.
-4. Play in the editor, use **Edit in Code** for changes and **Download MP4** to render/export.
-5. Download the verified MP4; revisit through **Saved Projects**. Output files are stored locally.
+1. New Projects > New Project: choose title and FPS.
+2. Use Give this text to your coder, then paste the resulting complete scene code or open its file.
+3. Save & Make Video and confirm only code you trust. Use the timeline, preview, Edit in Code, or optional local creative tools.
+4. Save as Draft or export MP4 in the licensed desktop app.
 
-See [Roman Urdu guide](docs/GUIDE_ROMAN_URDU.md) and [technical reference](docs/MASTER_REFERENCE.md).
+See the [English User Guide](docs/GUIDE_ROMAN_URDU.md), [technical reference](docs/MASTER_REFERENCE.md), [release notes](docs/RELEASE_NOTES.md), [voice runtime notes](docs/BUILT_IN_VOICE_RUNTIME.md), and [third-party notices](docs/third-party/).
 
-## Tests
+## Verification
 ```powershell
 npm run lint
-node --import tsx --test scripts/security.test.ts scripts/workflow.test.ts
+node --import tsx --test scripts/*.test.ts
 npm run build
-node --import tsx scripts/security-http-smoke.ts
-node --import tsx scripts/security-render-smoke.ts
+npm run build:demo
 ```
-The render smoke uses a silent synthetic fixture and deletes only its own generated test files.
+Version 1.0.2 local workspace tests passed (118 automated tests). Browser-protected preview, selected actual 3D/voice renders and actual MP4 metadata were checked; complex cinematic quality and long-duration workflows vary by code and hardware.
 
-## Security and limitations
-Never expose the listener to LAN/WAN or run as administrator. AI-generated TypeScript is executable software, not an inert video file. Code approval is exact and fail-closed, but trusted code is not isolated from the full privileges of your Windows user. Use only reviewed code and media. There is no true 3D mesh renderer, bundled AI model, cloud generation service or production installer yet. 4K uses more CPU/RAM and render time. Imported audio must be yours or authorized. Local content, outputs, credentials and code trust records are excluded from this public repository.
+## Security
+Never expose the listener to LAN/WAN or run as administrator. Preview is protected; native TypeScript code can execute with the Windows user's privileges. Review it before allowing native export. Only use authorized media and voices. The public source is not a grant of rights to Standard Pro branding or separately licensed assets. Keep third-party attribution and source obligations when redistributing any runtime.
 
-Project-specific code and media remain on your computer. Source visibility does not itself grant third-party rights in the Standard Pro brand or in private assets. © 2026 Standard Pro.
+© 2026 Standard Pro.
