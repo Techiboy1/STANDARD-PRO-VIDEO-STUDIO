@@ -1,5 +1,11 @@
 # Release Notes
 
+## Version 1.0.3 - 27 December 2026 (source release)
+- The Windows installer, app launcher, desktop and Start menu shortcuts, tray and installed-app entry now use the same emerald video-clapperboard icon as the Studio header.
+- Updated the English User Guide and Give this text to your coder instructions for this release.
+- Existing offline engines, voices, projects, licensing and render capabilities are preserved.
+- Official release notification detects a newer published version; no automatic binary download or installation. The full offline installer remains for local evaluation only.
+
 ## Version 1.0.2 - 27 December 2026 (source release)
 - Native 2D and stylized 3D animation, cinematic rigs, timing, contact-aware walk/run, IK grip, jump/landing, camera movement, lighting, shadows, reflections-inspired shading, particles, fog, color grading, motion layers, transitions and timeline graph.
 - Six built-in offline neural voices: Pakistani Urdu, US English and UK English; male/female and cartoon pitch styles. Actual dialogue timing, waveform lip sync, separate voice/music/SFX/master levels, and silent scenes preserved. Original procedural sounds and optional music.

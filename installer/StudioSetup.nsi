@@ -25,6 +25,8 @@ VIAddVersionKey "ProductName" "Standard Pro Video Studio"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "FileDescription" "Local offline installer - not cleared for redistribution"
+!define MUI_ICON "${PAYLOAD}\studio-mark.ico"
+!define MUI_UNICON "${PAYLOAD}\studio-mark.ico"
 !define MUI_ABORTWARNING
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
@@ -67,11 +69,12 @@ Section "Video Studio" SecMain
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\StandardProVideoStudio" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\StandardProVideoStudio" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\StandardProVideoStudio" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\StandardProVideoStudio" "DisplayIcon" "$INSTDIR\StudioLauncher.exe,0"
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\StandardProVideoStudio" "NoModify" 1
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\StandardProVideoStudio" "NoRepair" 1
   CreateDirectory "$SMPROGRAMS\Standard Pro Video Studio"
-  CreateShortCut "$DESKTOP\Standard Pro Video Studio.lnk" "$INSTDIR\StudioLauncher.exe"
-  CreateShortCut "$SMPROGRAMS\Standard Pro Video Studio\Video Studio.lnk" "$INSTDIR\StudioLauncher.exe"
+  CreateShortCut "$DESKTOP\Standard Pro Video Studio.lnk" "$INSTDIR\StudioLauncher.exe" "" "$INSTDIR\studio-mark.ico" 0
+  CreateShortCut "$SMPROGRAMS\Standard Pro Video Studio\Video Studio.lnk" "$INSTDIR\StudioLauncher.exe" "" "$INSTDIR\studio-mark.ico" 0
   CreateShortCut "$SMPROGRAMS\Standard Pro Video Studio\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
 SectionEnd
 

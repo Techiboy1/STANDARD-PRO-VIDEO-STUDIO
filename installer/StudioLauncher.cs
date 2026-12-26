@@ -73,7 +73,7 @@ internal sealed class StudioTray:ApplicationContext {
     readonly EventWaitHandle signal;
     public StudioTray(string url,Process child,EventWaitHandle signal) {
         this.url=url;this.child=child;this.signal=signal;
-        tray=new NotifyIcon();tray.Icon=SystemIcons.Application;
+        tray=new NotifyIcon();tray.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
         tray.Text="Standard Pro Video Studio";tray.Visible=true;
         tray.ContextMenuStrip=new ContextMenuStrip();
         tray.ContextMenuStrip.Items.Add("Open Video Studio",null,(o,e)=>Open());

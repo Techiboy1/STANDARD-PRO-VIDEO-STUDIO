@@ -1,9 +1,9 @@
 import os, pathlib, shutil, stat, subprocess, json, hashlib, sys
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 VERSION=json.loads((ROOT/'package.json').read_text(encoding='utf-8-sig'))['version']
-if VERSION!='1.0.2': raise SystemExit('Unexpected version; refuse to package.')
-D=ROOT/'installer'; STAGE=D/'build-v1.0.2'; PAYLOAD=STAGE/'payload'
-RELEASE=ROOT/'releases'/'v1.0.2'
+if VERSION!='1.0.3': raise SystemExit('Unexpected version; refuse to package.')
+D=ROOT/'installer'; STAGE=D/'build-v1.0.3'; PAYLOAD=STAGE/'payload'
+RELEASE=ROOT/'releases'/'v1.0.3'
 # Isolated one-time staging: never overwrite a prior directory or existing installer.
 if STAGE.exists(): raise SystemExit('Staging directory already exists; choose a fresh audited stage.')
 STAGE.mkdir();PAYLOAD.mkdir();RELEASE.mkdir(parents=True,exist_ok=True)
@@ -42,7 +42,7 @@ copy(pathlib.Path(node_exe),PAYLOAD/'runtime'/'node.exe')
 # Notice only: exact corresponding sources and Node license-file capture still pending.
 license_dir=PAYLOAD/'third-party-notices';license_dir.mkdir()
 (LICENSE:=license_dir/'NOTICES.txt').write_text("""LOCAL EVALUATION COPY - NOT CLEARED FOR PUBLIC REDISTRIBUTION
-Studio 1.0.2
+Studio 1.0.3
 Node.js v26.13.1: https://github.com/nodejs/node/tree/v26.13.1 (MIT and bundled third-party terms; exact LICENSE text to be captured before redistribution).
 Python portable runtime: PSF license packaged under voice-runtime/python/LICENSE.txt.
 Bundled npm libraries retain their original package files including license/NOTICE files where provided.
@@ -57,10 +57,11 @@ The user-created content and private license signer/activation have not been dis
 ff=subprocess.run([str(PAYLOAD/'voice-runtime/bin/ffmpeg.exe'),'-version'],capture_output=True,text=True,check=True)
 (license_dir/'ffmpeg-build.txt').write_text(ff.stdout,encoding='utf-8')
 copy(ROOT/'voice-runtime/packages/piper_tts-1.9.2.dist-info/licenses/COPYING',license_dir/'GPL-3.0.txt')
-(PAYLOAD/'LOCAL-OFFLINE-INSTALLER.txt').write_text("STANDARD PRO VIDEO STUDIO 1.0.2\nLocal offline installer evaluation. Public redistribution pending clearance.\nLaunch from Desktop or Start menu. Studio opens the local browser, with no paid service or network setup. Activation requires your own license. Exit the tray app before setup/uninstall. Projects, outputs and assets are preserved on uninstall.\n",encoding='utf-8')
+(PAYLOAD/'LOCAL-OFFLINE-INSTALLER.txt').write_text("STANDARD PRO VIDEO STUDIO 1.0.3\nLocal offline installer evaluation. Public redistribution pending clearance.\nLaunch from Desktop or Start menu. Studio opens the local browser, with no paid service or network setup. Activation requires your own license. Exit the tray app before setup/uninstall. Projects, outputs and assets are preserved on uninstall.\n",encoding='utf-8')
+copy(D/'studio-mark.ico',PAYLOAD/'studio-mark.ico')
 # Compile the Win32 .NET launcher using Windows' existing compiler, without installing software.
 csc=os.environ.get('STUDIO_CSC_EXE') or str(pathlib.Path(os.environ.get('SystemRoot',r'C:\Windows'))/'Microsoft.NET'/'Framework64'/'v4.0.30319'/'csc.exe')
-subprocess.run([csc,'/nologo','/target:winexe','/platform:x64','/optimize+','/out:'+str(PAYLOAD/'StudioLauncher.exe'),'/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll',str(D/'StudioLauncher.cs')],check=True)
+subprocess.run([csc,'/nologo','/target:winexe','/platform:x64','/optimize+','/win32icon:'+str(PAYLOAD/'studio-mark.ico'),'/out:'+str(PAYLOAD/'StudioLauncher.exe'),'/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll',str(D/'StudioLauncher.cs')],check=True)
 # Validate that the required runtime exists and no private project or license state enters installer.
 for p in ('engine-packs/blender/blender.exe','voice-runtime/python/python.exe','voice-runtime/bin/ffmpeg.exe','voice-runtime/bin/ffprobe.exe','runtime/node.exe','dist/index.html','dist/studio-preview-sandbox.js','dist/studio-preview-worker.js','scripts/license-public-key.ts','StudioLauncher.exe'):
     if not (PAYLOAD/p).is_file():raise ValueError('Missing runtime file '+p)

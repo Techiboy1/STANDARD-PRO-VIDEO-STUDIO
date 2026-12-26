@@ -1,7 +1,7 @@
-# Complete User Guide | Standard Pro Video Studio
+# Complete User Guide | Standard Pro Video Studio 1.0.3
 
 ## 1. Start here: you do not need to be a designer or coder
-This Studio turns complete video code into editable animation previews and MP4 videos. You can ask an AI assistant or a human coder for the code. Tell them your story in ordinary words; they do the coding. Studio handles the rendering on your computer. All basic editing, rendering, sound generation and the optional bundled Blender engine work locally. Internet is only needed when you use an external AI service or deliberately check for updates.
+This Studio turns complete video code into editable animation previews and MP4 videos. You can ask an AI assistant or a human coder for the code. Tell them your story in ordinary words; they do the coding. Studio handles the rendering on your computer. All basic editing, rendering, sound generation and the optional bundled Blender engine work locally. Internet is needed only when you use an external AI service or Studio checks official GitHub releases (at startup, periodically or when you click Check for updates).
 
 ### Where do you want to go?
 - Make a new video: New Projects > Give this text to your coder > + New Project.
@@ -20,10 +20,13 @@ This Studio turns complete video code into editable animation previews and MP4 v
 The Studio's minimum target is an 8 GB RAM, 64-bit Windows 10/11 computer with a four-core CPU. 16 GB or more is recommended for larger projects. The lightweight built-in CPU 2D/3D engine does not require a dedicated GPU. Blender's interactive interface has its own GPU/driver requirements, and heavy 3D scenes may need more memory. Rendering can take time even when playback is smooth.
 The local workspace includes Node.js, Python/Piper voice models with offline phoneme alignment, FFmpeg/FFprobe and a separately loaded optional Blender pack. The Main PC has a verified local pack. The public source release does not include the offline runtime binaries. A full offline owner-only installer may be built separately; public distribution requires third-party rights and corresponding-source clearance. The source workspace currently opens locally at http://127.0.0.1:3000.
 
+### Open the local offline installer version
+After installation, open Standard Pro Video Studio using the emerald video-clapperboard icon on your Desktop or Start menu. All existing runtime packs are included in the local evaluation setup. Exit the Studio tray icon before running a new local installer. Your existing projects and activation are retained; public installer distribution is not yet cleared.
+
 ## 3. The top bar and project modules
 - New Projects shows unfinished projects and the New Project button.
 - Saved Projects shows successfully exported projects and last MP4s.
-- Updates & User Guide shows the current version, update button, version history and this guide.
+- Updates & User Guide shows the current version, Check for updates, version history and this guide. A red dot next to the module selector means GitHub has a newer release; click it to see release details. This is a notification, not an automatic installer.
 - Back and Forward move between screens. Light/Dark changes the theme and remembers your preference locally.
 - Before leaving an edited project, choose Save Draft to preserve unsaved code.
 
