@@ -30,6 +30,8 @@ export function UpdatesView({updates}:{updates:UpdateStatus}){
  const [section,setSection]=useState<Section>('updates');
  const {info,busy,error,check}=updates;
  const [doc,setDoc]=useState(''),[docError,setDocError]=useState('');
+ const [downloading,setDownloading]=useState(false),[downloadStatus,setDownloadStatus]=useState(''),[downloadError,setDownloadError]=useState('');
+ const download=async()=>{if(downloading||!info?.downloadable)return;setDownloading(true);setDownloadStatus('');setDownloadError('');try{const r=await fetch('/api/updates/download',{method:'POST',headers:{'Content-Type':'application/json','X-Standard-Pro-Studio':'1'},body:'{}'});const d=await r.json();if(!r.ok)throw Error(d.error||'Download failed.');setDownloadStatus(d.status);check();}catch(e){setDownloadError(e instanceof Error?e.message:'Download failed.');}finally{setDownloading(false);}};
  useEffect(()=>{
   let cancelled=false;
   setDoc('');setDocError('');
@@ -47,9 +49,12 @@ export function UpdatesView({updates}:{updates:UpdateStatus}){
   {section==='updates'?<section className="bg-[#1C2025] border border-[#333A42] rounded-lg p-6 space-y-4" role="tabpanel">
    <div className="flex flex-wrap items-center gap-3"><h2 className="text-xl font-bold">Current version: {packageInfo.version}</h2><span className="text-xs rounded-full border border-[#333A42] px-3 py-1 text-[#AAB5BF]">Local workspace</span></div>
    <button onClick={check} disabled={busy} className="studio-neon-primary rounded-md px-4 py-2 text-sm flex items-center gap-2 font-semibold"><RefreshCw className={busy?'animate-spin':''} size={16}/>{busy?'Checking…':'Check for updates'}</button>
+   {info?.downloadable&&!info.pendingVersion&&<button onClick={()=>void download()} disabled={downloading||busy} className="studio-neon-primary rounded-md px-4 py-2 text-sm font-semibold">{downloading?'Downloading and verifying...':'Download Update'}</button>}
+   {info?.pendingVersion&&<p className="text-sm text-[#5EEAD4]">Update {info.pendingVersion} is ready. Save your work, exit Studio from the tray, and reopen it to install.</p>}
+   {downloadStatus&&<p role="status" className="text-[#5EEAD4] text-sm">{downloadStatus}</p>}{downloadError&&<p role="alert" className="text-[#FECACA] text-sm">{downloadError}</p>}
    {error&&<p role="alert" className="text-sm text-[#FECACA]">{error}</p>}
    {info&&<div className="space-y-2 text-sm"><p>Current version: {info.currentVersion}</p><p>Latest release: {info.latestVersion??'No release yet'}</p><p className="text-[#5EEAD4] font-semibold">{info.status}</p>{info.notes&&<pre className="whitespace-pre-wrap text-xs text-[#AAB5BF]">{info.notes}</pre>}{info.releaseUrl&&<a className="inline-flex gap-1 items-center text-[#5EEAD4]" target="_blank" rel="noopener noreferrer" href={info.releaseUrl}>Open official release <ExternalLink size={14}/></a>}</div>}
-   <p className="text-xs text-[#AAB5BF]">Checks official GitHub releases on startup, every six hours while open, or on request. A red dot indicates a newer release. Editing and rendering remain local. Open the official release to see what is available. Nothing downloads or installs silently.</p><div className="border-t border-[#333A42] pt-5 space-y-3"><h2 className="text-xl font-bold">Release Notes</h2>{docError?<p role="alert" className="text-sm text-[#FECACA]">{docError}</p>:doc?<DocumentText text={doc.replace(/^# Release Notes[^\r\n]*\r?\n/,"")}/>:<p className="text-xs text-[#AAB5BF]">Loading version history...</p>}</div>
+   <p className="text-xs text-[#AAB5BF]">Checks official GitHub releases on startup, every six hours while open, or on request. A red dot indicates a newer release. Editing and rendering remain local. Installed Studio can download verified core updates; the next launch installs them. Your local packs, projects and license stay untouched. Source-only workspace and browser demo do not install updates.</p><div className="border-t border-[#333A42] pt-5 space-y-3"><h2 className="text-xl font-bold">Release Notes</h2>{docError?<p role="alert" className="text-sm text-[#FECACA]">{docError}</p>:doc?<DocumentText text={doc.replace(/^# Release Notes[^\r\n]*\r?\n/,"")}/>:<p className="text-xs text-[#AAB5BF]">Loading version history...</p>}</div>
   </section>:<section role="tabpanel" className="bg-[#1C2025] border border-[#333A42] rounded-lg p-6">
     {docError?<p role="alert" className="text-[#FECACA]">{docError}</p>:doc?<DocumentText text={doc}/>:<p className="text-[#AAB5BF]">Loading document…</p>}
   </section>}

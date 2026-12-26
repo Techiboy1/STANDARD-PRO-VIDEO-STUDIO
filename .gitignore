@@ -85,3 +85,7 @@ installer/*.zip
 /scripts/inspect-*.py
 /scripts/probe-library-cast-append.py
 /blender-local-qa.ts
+
+# Owner-only release update signer and local pending downloads
+.update-owner/
+.studio-update/

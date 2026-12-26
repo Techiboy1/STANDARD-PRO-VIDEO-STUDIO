@@ -1,5 +1,10 @@
 # Release Notes
 
+## Version 1.0.4 - 27 December 2026 (updater bootstrap)
+- Installed Studio now supports independently signed and checksum-verified core updates from official GitHub. Click Download Update, save your work, exit Studio from the tray, and reopen to install.
+- Failed or interrupted replacement rolls back the application files; projects, offline engines, voices and activation are not replaced.
+- A full local installer includes all offline packs; the small core downloads never reinstall those unchanged packs. Source workspaces and the web demo retain notification-only or demo behavior.
+
 ## Version 1.0.3 - 27 December 2026 (source release)
 - The Windows installer, app launcher, desktop and Start menu shortcuts, tray and installed-app entry now use the same emerald video-clapperboard icon as the Studio header.
 - Updated the English User Guide and Give this text to your coder instructions for this release.

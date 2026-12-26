@@ -25,6 +25,16 @@ internal static class Program {
             try {
                 string node=Path.Combine(Root,"runtime","node.exe");
                 if(!File.Exists(node)||!File.Exists(Path.Combine(Root,"server.ts")))throw new IOException("Studio files are missing. Reinstall Standard Pro Video Studio.");
+                string updater=Path.Combine(Root,"installer","studio-updater.mjs");
+                if(!File.Exists(updater))throw new IOException("Studio updater is missing. Reinstall the full Studio setup.");
+                var updatePsi=new ProcessStartInfo(node,"\""+updater+"\" --apply");
+                updatePsi.WorkingDirectory=Root;updatePsi.UseShellExecute=false;updatePsi.CreateNoWindow=true;
+                updatePsi.EnvironmentVariables.Remove("NODE_OPTIONS");updatePsi.EnvironmentVariables.Remove("NODE_PATH");
+                using(var update=Process.Start(updatePsi)) {
+                    if(!update.WaitForExit(120000)){try{update.Kill();}catch{}throw new IOException("Update recovery timed out. Reopen Studio to recover.");}
+                    if(update.ExitCode==2 && !(args.Length==1&&args[0]=="--probe"))MessageBox.Show("The update could not be installed. Your previous version is safe.","Standard Pro Video Studio",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                    else if(update.ExitCode!=0)throw new IOException("Studio update recovery failed. Reinstall the full setup without deleting your projects.");
+                }
                 int port;
                 TcpListener listener=new TcpListener(IPAddress.Loopback,0);
                 listener.Start(); port=((IPEndPoint)listener.LocalEndpoint).Port; listener.Stop();
@@ -34,6 +44,7 @@ internal static class Program {
                 psi.RedirectStandardOutput=true;psi.RedirectStandardError=true;
                 psi.EnvironmentVariables["PORT"]=port.ToString();
                 psi.EnvironmentVariables["NODE_ENV"]="production";
+                psi.EnvironmentVariables["STUDIO_UPDATER_ENABLED"]="1";
                 psi.EnvironmentVariables["PATH"]=Path.Combine(Root,"runtime")+";"+Path.Combine(Root,"voice-runtime","bin")+";"+Environment.GetEnvironmentVariable("PATH");
                 // Do not accept externally provided Node runtime or module options.
                 psi.EnvironmentVariables.Remove("NODE_OPTIONS");psi.EnvironmentVariables.Remove("NODE_PATH");

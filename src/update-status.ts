@@ -1,8 +1,8 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-export type UpdateInfo={currentVersion:string;latestVersion:string|null;available:boolean;releaseUrl?:string;notes?:string;status:string};
+export type UpdateInfo={currentVersion:string;latestVersion:string|null;available:boolean;releaseUrl?:string;notes?:string;status:string;installerUpdates?:boolean;downloadable?:boolean;pendingVersion?:string|null};
 export type UpdateStatus={info:UpdateInfo|null;busy:boolean;error:string;check:()=>void};
 /** Only the official release endpoint is contacted, on launch and every six hours.
- * No automatically downloaded/executed files and no offline workflow dependency. */
+ * No silent installation: verified core downloads apply on the next launcher start. */
 export function useUpdateStatus():UpdateStatus{
  const [info,setInfo]=useState<UpdateInfo|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const req=useRef<AbortController|null>(null),alive=useRef(false);

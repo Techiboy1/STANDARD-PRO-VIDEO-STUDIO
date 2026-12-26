@@ -51,8 +51,13 @@ FunctionEnd
 Section "Video Studio" SecMain
   SetShellVarContext current
   ${If} ${FileExists} "$INSTDIR\StudioLauncher.exe"
+    ClearErrors
     ExecWait '"$INSTDIR\StudioLauncher.exe" --is-running' $0
-    ${If} $0 == 88
+    ${If} ${Errors}
+      MessageBox MB_ICONEXCLAMATION "Could not confirm Studio is closed. Setup cannot safely continue."
+      Abort
+    ${EndIf}
+    ${If} $0 != 0
       MessageBox MB_ICONEXCLAMATION "Studio is running. Exit it from the tray and restart setup."
       Abort
     ${EndIf}
@@ -81,8 +86,13 @@ SectionEnd
 Section "Uninstall"
   SetShellVarContext current
   ${If} ${FileExists} "$INSTDIR\StudioLauncher.exe"
+    ClearErrors
     ExecWait '"$INSTDIR\StudioLauncher.exe" --is-running' $0
-    ${If} $0 == 88
+    ${If} ${Errors}
+      MessageBox MB_ICONEXCLAMATION "Could not confirm Studio is closed. Setup cannot safely continue."
+      Abort
+    ${EndIf}
+    ${If} $0 != 0
       MessageBox MB_ICONEXCLAMATION "Studio is running. Exit it from the tray and restart uninstall."
       Abort
     ${EndIf}

@@ -1,14 +1,14 @@
 # Standard Pro Video Studio
 ![Studio mark](public/studio-mark.svg)
 
-Version 1.0.3 (public source). A local-first Windows, code-driven video creation workspace. Paste authored video code, preview it in the editor, and export MP4 locally.
+Version 1.0.4 (public source). A local-first Windows, code-driven video creation workspace. Paste authored video code, preview it in the editor, and export MP4 locally.
 
 ## Features
 - Native 2D and depth-rendered stylized 3D, timed character motion, camera, lighting, motion graphics, timeline and transitions.
 - Optional offline Blender Cycles short shots, named professional character rigs and two-character scenes, and disk-backed cinematic shot preparation. Up to 48 short non-overlapping shots per plan; memory and disk limits apply.
 - Six supported local English/Urdu male/female neural voices with measured dialogue timing, separate audio, subtitles and original procedural sound effects; voice models/engine are separate local packs.
 - Code-driven Full HD / native 4K MP4, reference gallery, drafts and completed projects.
-- Red update badge for newer official GitHub releases. Editing and rendering are offline; release checks require internet. No automatic binary installation.
+- Red update badge for newer official GitHub releases. Editing and rendering are offline; release checks require internet. Installed Studio can download signed core updates and apply them at next launch; full runtime packs remain local-only pending redistribution clearance.
 
 ## Run from source
 Requires modern Node.js, npm, FFmpeg and FFprobe. For offline speech and optional Blender shots install separately obtained compatible local engine packs. The public repository excludes proprietary owner signing material, activation state, runtime binaries/model checkpoints, personal projects, outputs and private QA files. The desktop verifies signed machine-bound licenses with a public verification key. No private signing key or owner license generator is included.

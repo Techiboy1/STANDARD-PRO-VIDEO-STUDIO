@@ -30,6 +30,8 @@
     "dist",
     "dist-demo",
     "demo/public/preview-worker.js",
-    ".demo-npm-cache"
+    ".demo-npm-cache",
+    "installer/build-v*/**",
+    ".stage-*/**"
   ]
 }

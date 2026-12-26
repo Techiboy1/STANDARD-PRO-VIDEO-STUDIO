@@ -1,4 +1,4 @@
-# Complete User Guide | Standard Pro Video Studio 1.0.3
+# Complete User Guide | Standard Pro Video Studio 1.0.4
 
 ## 1. Start here: you do not need to be a designer or coder
 This Studio turns complete video code into editable animation previews and MP4 videos. You can ask an AI assistant or a human coder for the code. Tell them your story in ordinary words; they do the coding. Studio handles the rendering on your computer. All basic editing, rendering, sound generation and the optional bundled Blender engine work locally. Internet is needed only when you use an external AI service or Studio checks official GitHub releases (at startup, periodically or when you click Check for updates).
@@ -26,7 +26,7 @@ After installation, open Standard Pro Video Studio using the emerald video-clapp
 ## 3. The top bar and project modules
 - New Projects shows unfinished projects and the New Project button.
 - Saved Projects shows successfully exported projects and last MP4s.
-- Updates & User Guide shows the current version, Check for updates, version history and this guide. A red dot next to the module selector means GitHub has a newer release; click it to see release details. This is a notification, not an automatic installer.
+- Updates & User Guide shows the current version, Check for updates, version history and this guide. A red dot next to the module selector means GitHub has a newer release; click it to see release details. If Download Update is shown, click it to fetch and verify the small update. Save all work, exit Video Studio from the tray and reopen it. Updates preserve projects, voice and Blender packs, and activation. If you are on version 1.0.3 or earlier, install the new full setup once to enable this feature.
 - Back and Forward move between screens. Light/Dark changes the theme and remembers your preference locally.
 - Before leaving an edited project, choose Save Draft to preserve unsaved code.
 

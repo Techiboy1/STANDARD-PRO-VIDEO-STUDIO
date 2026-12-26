@@ -18,5 +18,5 @@ export async function checkGitHubRelease(currentVersion:string){
  const item=JSON.parse(text);
  if(typeof item.tag_name!=='string'||!versionPattern.test(item.tag_name)||item.draft||item.prerelease)throw new Error('Invalid stable release metadata.');
  const available=isNewerRelease(currentVersion,item.tag_name);
- return {currentVersion,latestVersion:item.tag_name.replace(/^v/,''),available,releaseUrl:RELEASE_ROOT+encodeURIComponent(item.tag_name),notes:typeof item.body==='string'?item.body.slice(0,4000):'',status:available?'New release available. Open official release for details; no automatic installation.':'You are on the latest release.'};
+ return {currentVersion,latestVersion:item.tag_name.replace(/^v/,''),available,releaseUrl:RELEASE_ROOT+encodeURIComponent(item.tag_name),notes:typeof item.body==='string'?item.body.slice(0,4000):'',coreAvailable:available&&Array.isArray(item.assets)&&item.assets.some((a:{name?:string})=>a.name==='Studio-Update-Manifest.json')&&item.assets.some((a:{name?:string})=>a.name===`Standard-Pro-Video-Studio-v${item.tag_name.replace(/^v/,'')}-Core.json.gz`),status:available?'New release available. Check for a verified downloadable update.':'You are on the latest release.'};
 }

@@ -33,6 +33,7 @@ import { saveProjectFile, compileProjectCode, saveProjectBundle, approveProjectD
 import { parseVideoSettings, makeGuidedConfig } from './studio/project-settings';
 import { confirmReviewedCode } from './scripts/native-code-approval';
 import { checkGitHubRelease } from './scripts/github-updates';
+import {downloadPending,pendingVersion} from './installer/studio-updater.mjs';
 import {auditionVoiceLab} from './scripts/voice-lab-engine';
 import {generateSpeech,readSpeechLipSync} from './scripts/speech';
 import {prepareProjectAudio} from './scripts/project-audio';
@@ -195,11 +196,19 @@ async function createApp() {
   });
 
 
+  const updaterEnabled=process.env.STUDIO_UPDATER_ENABLED==='1' && fs.existsSync(resolveSafePath(ROOT_DIR,'LOCAL-OFFLINE-INSTALLER.txt'));
+  let updateDownloadBusy=false;
   app.get('/api/updates', async (_req,res)=>{
     try{
       const manifest=JSON.parse(fs.readFileSync(resolveSafePath(ROOT_DIR,'package.json'),'utf8'));
-      res.json(await checkGitHubRelease(manifest.version));
+      const info=await checkGitHubRelease(manifest.version);res.json({...info,installerUpdates:updaterEnabled,downloadable:updaterEnabled&&('coreAvailable' in info)&&info.coreAvailable===true,pendingVersion:updaterEnabled?pendingVersion(ROOT_DIR):null});
     }catch{res.status(503).json({error:'Could not check official GitHub releases. Internet is only needed for updates.'});}
+  });
+
+  app.post('/api/updates/download',async (_req,res)=>{
+    if(!updaterEnabled)return res.status(409).json({error:'Install the full Windows setup once to enable downloads.'});
+    if(updateDownloadBusy||blenderBusy||voiceLabBusy||renderQueue.size>0)return res.status(409).json({error:'Finish the current render or download first.'});
+    updateDownloadBusy=true;try{const manifest=JSON.parse(fs.readFileSync(resolveSafePath(ROOT_DIR,'package.json'),'utf8'));const info=await checkGitHubRelease(manifest.version);if(!info.available||!info.latestVersion||!('coreAvailable' in info)||!info.coreAvailable)throw Error('No downloadable core update is available.');const version=await downloadPending(ROOT_DIR,info.latestVersion);res.json({pendingVersion:version,status:'Update verified and downloaded. Exit Studio from the tray and reopen to install.'});}catch(e){res.status(400).json({error:e instanceof Error?e.message:'Update download failed.'});}finally{updateDownloadBusy=false;}
   });
 
   app.get('/api/projects', async (_req, res) => {
