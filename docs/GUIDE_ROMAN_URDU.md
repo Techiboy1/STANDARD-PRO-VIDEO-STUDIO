@@ -1,4 +1,4 @@
-# Complete User Guide | Standard Pro Video Studio 1.0.4
+# Complete User Guide | Standard Pro Video Studio 1.0.5
 
 ## 1. Start here: you do not need to be a designer or coder
 This Studio turns complete video code into editable animation previews and MP4 videos. You can ask an AI assistant or a human coder for the code. Tell them your story in ordinary words; they do the coding. Studio handles the rendering on your computer. All basic editing, rendering, sound generation and the optional bundled Blender engine work locally. Internet is needed only when you use an external AI service or Studio checks official GitHub releases (at startup, periodically or when you click Check for updates).

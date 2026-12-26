@@ -1,5 +1,10 @@
 # Release Notes
 
+## Version 1.0.5 - 27 December 2026 (signed core update)
+- First independently signed downloadable Studio core update, for installed v1.0.4 and compatible later versions.
+- Update manifest and SHA-256-verified compressed core package published with release; original offline engine, voice and character packs remain installed and unchanged.
+- User Guide, release notes and coder-copy brief identify the new version.
+
 ## Version 1.0.4 - 27 December 2026 (updater bootstrap)
 - Installed Studio now supports independently signed and checksum-verified core updates from official GitHub. Click Download Update, save your work, exit Studio from the tray, and reopen to install.
 - Failed or interrupted replacement rolls back the application files; projects, offline engines, voices and activation are not replaced.
