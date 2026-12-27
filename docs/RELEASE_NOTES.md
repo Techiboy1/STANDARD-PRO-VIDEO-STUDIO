@@ -1,5 +1,10 @@
 # Release Notes
 
+## Version 1.0.8 - 28 December 2026 (offline Electron desktop setup)
+- Full local setup bundles a standalone Electron desktop window, not a conventional Chrome/Edge tab. Upgrading the previous shell requires the full setup once. Compatible signed application-core updates remain separate.
+- All existing offline speech, visual and video tools are kept. Exact voice model source and attribution evidence accompanies the local setup; full-binary redistribution clearance remains pending.
+- Updated English User Guide and step-by-step coder instructions.
+
 ## Version 1.0.7 - 28 December 2026 (signed release maintenance)
 - Stable release metadata now clearly rejects missing, duplicate, incomplete or wrong-version signed update assets. Release preflight validates the signed manifest and exact archive before publication.
 - Updated version history, User Guide and coder-copy text. The temporary v1.0.6 evaluation installer entry is not a Studio application release and must not be used as an update.

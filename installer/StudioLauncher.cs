@@ -24,6 +24,7 @@ internal static class Program {
             if(!first) { if(args.Length==1&&args[0]=="--probe")return 91; signal.Set();return 0; }
             Process child=null;
             try {
+                StudioWindow.VerifyFiles(Root);
                 string node=Path.Combine(Root,"runtime","node.exe");
                 if(!File.Exists(node)||!File.Exists(Path.Combine(Root,"server.ts")))throw new IOException("Studio files are missing. Reinstall Standard Pro Video Studio.");
                 string updater=Path.Combine(Root,"installer","studio-updater.mjs");
@@ -62,13 +63,15 @@ internal static class Program {
                         return 0;
                     }
                     Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-                    #if STUDIO_SHELL_TEST
+#if STUDIO_SHELL_TEST
                     if(args.Length==1&&args[0]=="--probe-app-window") {
                         using(var window=new StudioWindow(Root,url)) {
                             window.Open();
                             DateTime limit=DateTime.UtcNow.AddSeconds(30);
                             while(DateTime.UtcNow<limit) {
-                                if(window.WindowTitle.Contains("Standard Pro Video Studio")) {
+                                if(window.WindowTitle=="Standard Pro Video Studio") {
+                                    int pid=window.ProcessId;window.Open();
+                                    if(window.ProcessId!=pid)throw new IOException("Second open created another Electron process.");
                                     File.WriteAllText(Path.Combine(Root,"shell-probe.txt"),"PASS\r\n"+window.WindowTitle+"\r\n"+window.LaunchCommand);
                                     return 0;
                                 }
@@ -82,7 +85,7 @@ internal static class Program {
                     return 0;
                 }
             } catch(Exception ex) {
-                                if(args.Length==1&&args[0]=="--probe") return 1;
+                if(args.Length==1&&args[0]=="--probe") return 1;
 #if STUDIO_SHELL_TEST
                 if(args.Length==1&&args[0]=="--probe-app-window") {
                     File.WriteAllText(Path.Combine(Root,"shell-probe.txt"),"FAIL\r\n"+ex.Message);
@@ -113,7 +116,7 @@ internal sealed class StudioTray:ApplicationContext {
         tray.ContextMenuStrip=new ContextMenuStrip();
         tray.ContextMenuStrip.Items.Add("Open Video Studio",null,(o,e)=>Open());
         tray.ContextMenuStrip.Items.Add("Exit Video Studio",null,(o,e)=>{
-            if(MessageBox.Show("Exit Studio? Finish or cancel any render first.","Standard Pro Video Studio",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)==DialogResult.Yes)ExitThread();
+            if(MessageBox.Show("Exit Studio and apply any verified pending update on next launch? Finish or cancel all renders and save work before exiting.","Standard Pro Video Studio",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)==DialogResult.Yes)ExitThread();
         });
         tray.DoubleClick+=(o,e)=>Open();
         timer=new System.Windows.Forms.Timer();timer.Interval=500;
@@ -123,13 +126,12 @@ internal sealed class StudioTray:ApplicationContext {
     protected override void ExitThreadCore(){timer.Stop();window.Dispose();tray.Visible=false;tray.Dispose();timer.Dispose();base.ExitThreadCore();}
 }
 
-// Browser-backed desktop shell. The web engine is the locally installed Windows
-// browser, but Studio uses a private profile and app mode, not a normal browser
-// tab or the default user's profile. Never search PATH or start a URL in the shell.
+// Dedicated native Electron window using only the bundled runtime. The Win32
+// launcher remains the single-instance supervisor and verifies core updates before
+// starting the existing local backend. No system/browser executable is located.
 internal sealed class StudioWindow:IDisposable {
     readonly string root,url;
-    Process browser;
-    DateTime lastOpen=DateTime.MinValue;
+    Process desktop;
     string launchCommand="";
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hWnd);
@@ -137,82 +139,68 @@ internal sealed class StudioWindow:IDisposable {
     public StudioWindow(string root,string url) {
         this.root=root;
         Uri uri;
-        if(!Uri.TryCreate(url,UriKind.Absolute,out uri)||uri.Scheme!="http"||uri.Host!="127.0.0.1"||uri.Port<1)
+        if(!Uri.TryCreate(url,UriKind.Absolute,out uri)||uri.Scheme!="http"||uri.Host!="127.0.0.1"||uri.Port<1024)
             throw new ArgumentException("Studio requires a local loopback address.");
         this.url=url;
     }
-    static string InstalledBrowser(string folder,string relative) {
-        if(String.IsNullOrEmpty(folder))return null;
-        string file=Path.Combine(folder,relative);
-        return File.Exists(file)?file:null;
+    public static void VerifyFiles(string root) {
+        foreach(string relative in new string[]{@"runtime\electron\electron.exe",@"runtime\electron\resources.pak",@"installer\electron-shell\package.json",@"installer\electron-shell\main.cjs",@"installer\electron-shell\shell.cjs",@"installer\electron-shell\policy.cjs"}) {
+            if(!File.Exists(Path.Combine(root,relative)))throw new IOException("Studio's bundled Electron desktop files are missing. Reinstall the complete setup.");
+        }
     }
-    string Locate(string relative) {
-        string first=InstalledBrowser(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),relative);
-        if(first!=null)return first;
-        first=InstalledBrowser(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),relative);
-        if(first!=null)return first;
-        return InstalledBrowser(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),relative);
-    }
-    // The private profile lives outside the bundled application files and is not
-    // overwritten by the signed core updater. Separate Edge/Chrome profiles
-    // ensure the two products do not reuse one another's profile databases.
     public void Open() {
-        if(browser!=null) {
+        if(desktop!=null) {
             try {
-                if(!browser.HasExited) {
-                    browser.Refresh();
-                    IntPtr handle=browser.MainWindowHandle;
+                if(!desktop.HasExited) {
+                    desktop.Refresh();
+                    IntPtr handle=desktop.MainWindowHandle;
                     if(handle!=IntPtr.Zero) {
                         if(IsIconic(handle))ShowWindowAsync(handle,9);
                         SetForegroundWindow(handle);
-                        return;
                     }
-                    if(DateTime.UtcNow-lastOpen<TimeSpan.FromSeconds(8))return;
+                    // Never start a second Electron while the first is still
+                    // launching. The desktop process quits when its sole window closes.
+                    return;
                 }
             }catch(InvalidOperationException){}
-            browser.Dispose();browser=null;
+            desktop.Dispose();desktop=null;
         }
-        Exception failure=null;
-        string[] engines={"edge","chrome"};
-        string[] relative={@"Microsoft\Edge\Application\msedge.exe",@"Google\Chrome\Application\chrome.exe"};
-        for(int i=0;i<engines.Length;i++) {
-            string binary=Locate(relative[i]);
-            if(binary==null)continue;
-            string profile=Path.Combine(root,"desktop-browser-profile",engines[i]);
-            Directory.CreateDirectory(profile);
-            string arguments="--app=\""+url+"\" --user-data-dir=\""+profile+"\" --no-first-run --no-default-browser-check --disable-background-mode --disable-background-networking --disable-sync --disable-extensions";
-            try {
-                var psi=new ProcessStartInfo(binary,arguments);
-                psi.UseShellExecute=false;psi.WorkingDirectory=Path.GetDirectoryName(binary);
-                browser=Process.Start(psi);
-                if(browser==null)throw new IOException("The browser engine did not start.");
-                lastOpen=DateTime.UtcNow;
-                launchCommand=binary+" "+arguments;
-                return;
-            }catch(Exception ex) { failure=ex; }
-        }
-        if(failure!=null)throw new IOException("Studio's dedicated window could not start. Check the installed Microsoft Edge or Google Chrome browser engine.",failure);
-        throw new IOException("Studio requires Microsoft Edge (included with most Windows installations) or Google Chrome to open its dedicated window. No online service is needed.");
+        VerifyFiles(root);
+        string binary=Path.Combine(root,@"runtime\electron\electron.exe");
+        string shell=Path.Combine(root,@"installer\electron-shell");
+        string arguments="\""+shell+"\" --studio-url="+url;
+        var psi=new ProcessStartInfo(binary,arguments);
+        psi.UseShellExecute=false;psi.WorkingDirectory=root;psi.CreateNoWindow=true;
+        // Prevent inherited developer/runtime overrides and do not use system Electron.
+        psi.EnvironmentVariables.Remove("ELECTRON_RUN_AS_NODE");
+        psi.EnvironmentVariables.Remove("NODE_OPTIONS");
+        psi.EnvironmentVariables.Remove("NODE_PATH");
+        psi.EnvironmentVariables.Remove("ELECTRON_ENABLE_LOGGING");
+        psi.EnvironmentVariables.Remove("ELECTRON_LOG_FILE");
+        desktop=Process.Start(psi);
+        if(desktop==null)throw new IOException("The bundled Electron desktop window could not start.");
+        launchCommand=binary+" "+arguments;
     }
     internal string WindowTitle {
         get {
-            try { if(browser!=null&&!browser.HasExited){browser.Refresh();return browser.MainWindowTitle??"";} }
+            try { if(desktop!=null&&!desktop.HasExited){desktop.Refresh();return desktop.MainWindowTitle??"";} }
             catch(InvalidOperationException){}
             return "";
         }
     }
-    internal string LaunchCommand { get {return launchCommand;} }
+    internal string LaunchCommand { get { return launchCommand; } }
+    internal int ProcessId { get { return desktop==null?-1:desktop.Id; } }
     public void Dispose() {
-        if(browser==null)return;
-        // Only request closing the app window from the process we launched.
-        // No global browser-process termination or user profile access.
+        if(desktop==null)return;
+        // Only close the Electron window this launcher owns. The backend exits
+        // separately after the explicit tray confirmation; no broad process kill.
         try {
-            if(!browser.HasExited) {
-                browser.Refresh();
-                if(browser.MainWindowHandle!=IntPtr.Zero&&WindowTitle.Contains("Standard Pro Video Studio"))
-                    browser.CloseMainWindow();
+            if(!desktop.HasExited) {
+                desktop.Refresh();
+                if(desktop.MainWindowHandle!=IntPtr.Zero)desktop.CloseMainWindow();
+                desktop.WaitForExit(5000);
             }
         }catch{}
-        browser.Dispose();browser=null;
+        desktop.Dispose();desktop=null;
     }
 }

@@ -1,7 +1,7 @@
 # Standard Pro Video Studio
 ![Studio mark](public/studio-mark.svg)
 
-Version 1.0.7 (public source and signed core update). A local-first Windows, code-driven video creation workspace. Paste authored video code, preview it in the editor, and export MP4 locally.
+Version 1.0.8 (public source and signed core update). A local-first Windows, code-driven video creation workspace. Paste authored video code, preview it in the editor, and export MP4 locally.
 
 ## Features
 - Native 2D and depth-rendered stylized 3D, timed character motion, camera, lighting, motion graphics, timeline and transitions.

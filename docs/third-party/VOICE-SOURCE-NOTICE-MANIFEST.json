@@ -1,0 +1,268 @@
+{
+  "catalogRevision": "6992629d6fdfcf57cbf19cae34e747a532a390f6",
+  "catalogReadme": {
+    "httpSuccess": true,
+    "size": 497,
+    "sha256": "33e93643fce5180886300f9f0070eeeab8af148efb8e84361f8904def80fd9fb"
+  },
+  "warning": "Inventory and evidence only. Dataset/model conditions are not interchangeable; two Urdu model training provenance gaps remain. No public redistribution approval. Upstream metadata files are saved for evidence and may differ from local Studio configuration/model cards.",
+  "voices": [
+    {
+      "file": "en_US-joe-medium.onnx",
+      "locale": "en-US",
+      "gender": "Male",
+      "sourceUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/en/en_US/joe/medium/en_US-joe-medium.onnx",
+      "catalogRevision": "6992629d6fdfcf57cbf19cae34e747a532a390f6",
+      "originalBytes": 63221984,
+      "originalSha256": "abf4b998e34045cbd00eaf050de2de620f81ded6eb8b85a24b022a1c2b3f08d2",
+      "upstreamHead": {
+        "x-repo-commit": "6992629d6fdfcf57cbf19cae34e747a532a390f6",
+        "x-linked-size": "63221984",
+        "x-linked-etag": "abf4b998e34045cbd00eaf050de2de620f81ded6eb8b85a24b022a1c2b3f08d2"
+      },
+      "upstreamModelHashMatch": true,
+      "originalMatchesAlignmentManifest": true,
+      "alignedSha256": "62006d2cdbf3af873570f40341a6571a09631e6fab26f0591e05d4cf71b4d3df",
+      "alignedBytes": 63222002,
+      "alignedMatchesAlignmentManifest": true,
+      "modification": "An existing alignment/duration tensor /Ceil_output_0 exposed as an additional model output. No new training performed.",
+      "localConfigSha256": "9b91a652090ffa8a49e36569afa9acc8ead2b3a22a950e8e6ca11914f3e85d56",
+      "configUpstreamUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/en/en_US/joe/medium/en_US-joe-medium.onnx.json",
+      "upstreamConfig": {
+        "httpSuccess": true,
+        "size": 6284,
+        "sha256": "9b91a652090ffa8a49e36569afa9acc8ead2b3a22a950e8e6ca11914f3e85d56"
+      },
+      "localConfigMatchesUpstream": true,
+      "localModelCardFile": "en_US-joe-medium.MODEL_CARD.txt",
+      "localModelCardSha256": "4b319248135916e8f5433ce7a9fe5271026b05cb598bab05807b22cb17fd129b",
+      "modelCardUpstreamUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/en/en_US/joe/medium/MODEL_CARD",
+      "upstreamModelCard": {
+        "httpSuccess": true,
+        "size": 423,
+        "sha256": "4b319248135916e8f5433ce7a9fe5271026b05cb598bab05807b22cb17fd129b"
+      },
+      "localCardMatchesUpstream": true,
+      "datasetOrModelLicense": "CC0",
+      "sourceDatasetOrCreatorReference": "https://github.com/OHF-Voice/voice-datasets",
+      "rightsNote": "rdh base (Flemish, CC0); retain upstream notices."
+    },
+    {
+      "file": "en_US-ljspeech-medium.onnx",
+      "locale": "en-US",
+      "gender": "Female",
+      "sourceUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/en/en_US/ljspeech/medium/en_US-ljspeech-medium.onnx",
+      "catalogRevision": "6992629d6fdfcf57cbf19cae34e747a532a390f6",
+      "originalBytes": 63531379,
+      "originalSha256": "6f52a751e2349abe7a76735eb09dc1875298c77ea2342ffd2fef79ff81b87f22",
+      "upstreamHead": {
+        "x-repo-commit": "6992629d6fdfcf57cbf19cae34e747a532a390f6",
+        "x-linked-size": "63531379",
+        "x-linked-etag": "6f52a751e2349abe7a76735eb09dc1875298c77ea2342ffd2fef79ff81b87f22"
+      },
+      "upstreamModelHashMatch": true,
+      "originalMatchesAlignmentManifest": true,
+      "alignedSha256": "60357a3435a56c5b08b34113ae77a3635b3322950bd845db61ad016b3159f546",
+      "alignedBytes": 63531397,
+      "alignedMatchesAlignmentManifest": true,
+      "modification": "An existing alignment/duration tensor /Ceil_output_0 exposed as an additional model output. No new training performed.",
+      "localConfigSha256": "141d612cc0a95ed7efc1ca936b845c2364967f2e9217c5dbfcf69fc4d6c65860",
+      "configUpstreamUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/en/en_US/ljspeech/medium/en_US-ljspeech-medium.onnx.json",
+      "upstreamConfig": {
+        "httpSuccess": true,
+        "size": 4972,
+        "sha256": "141d612cc0a95ed7efc1ca936b845c2364967f2e9217c5dbfcf69fc4d6c65860"
+      },
+      "localConfigMatchesUpstream": true,
+      "localModelCardFile": "en_US-ljspeech-medium.MODEL_CARD.txt",
+      "localModelCardSha256": "fbee1529c89d36b3fe76d7e9f3f832dce17f44900a52d76a9bda735654766b4d",
+      "modelCardUpstreamUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/en/en_US/ljspeech/medium/MODEL_CARD",
+      "upstreamModelCard": {
+        "httpSuccess": true,
+        "size": 517,
+        "sha256": "fbee1529c89d36b3fe76d7e9f3f832dce17f44900a52d76a9bda735654766b4d"
+      },
+      "localCardMatchesUpstream": true,
+      "datasetOrModelLicense": "Public-domain dataset",
+      "sourceDatasetOrCreatorReference": "https://keithito.com/LJ-Speech-Dataset/",
+      "rightsNote": "trained from scratch; creator/model notice still required."
+    },
+    {
+      "file": "en_GB-northern_english_male-medium.onnx",
+      "locale": "en-GB",
+      "gender": "Male",
+      "sourceUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/en/en_GB/northern_english_male/medium/en_GB-northern_english_male-medium.onnx",
+      "catalogRevision": "6992629d6fdfcf57cbf19cae34e747a532a390f6",
+      "originalBytes": 63221984,
+      "originalSha256": "41199d55776c142c151e018cf77bea80ca5f01b7b834f81cd781df5b751bf2fb",
+      "upstreamHead": {
+        "x-repo-commit": "6992629d6fdfcf57cbf19cae34e747a532a390f6",
+        "x-linked-size": "63221984",
+        "x-linked-etag": "41199d55776c142c151e018cf77bea80ca5f01b7b834f81cd781df5b751bf2fb"
+      },
+      "upstreamModelHashMatch": true,
+      "originalMatchesAlignmentManifest": true,
+      "alignedSha256": "699b10b682d3997d6ccf289091f52e67b33669069826d59eb8713558b0d6613b",
+      "alignedBytes": 63222002,
+      "alignedMatchesAlignmentManifest": true,
+      "modification": "An existing alignment/duration tensor /Ceil_output_0 exposed as an additional model output. No new training performed.",
+      "localConfigSha256": "0159d481609238e47e31114496d004b86d7b49d1f95a81adfb6e5ff758d99013",
+      "configUpstreamUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/en/en_GB/northern_english_male/medium/en_GB-northern_english_male-medium.onnx.json",
+      "upstreamConfig": {
+        "httpSuccess": true,
+        "size": 6267,
+        "sha256": "0159d481609238e47e31114496d004b86d7b49d1f95a81adfb6e5ff758d99013"
+      },
+      "localConfigMatchesUpstream": true,
+      "localModelCardFile": "en_GB-northern_english_male-medium.MODEL_CARD.txt",
+      "localModelCardSha256": "a27eec63b7d43f040b0a691c15a3d9a2aeceab266768290efcb30584a6af832f",
+      "modelCardUpstreamUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/en/en_GB/northern_english_male/medium/MODEL_CARD",
+      "upstreamModelCard": {
+        "httpSuccess": true,
+        "size": 447,
+        "sha256": "a27eec63b7d43f040b0a691c15a3d9a2aeceab266768290efcb30584a6af832f"
+      },
+      "localCardMatchesUpstream": true,
+      "datasetOrModelLicense": "CC BY-SA 4.0",
+      "sourceDatasetOrCreatorReference": "https://www.openslr.org/83/",
+      "rightsNote": "Google 2018/2019; aligned derivative must retain applicable ShareAlike."
+    },
+    {
+      "file": "en_GB-cori-medium.onnx",
+      "locale": "en-GB",
+      "gender": "Female",
+      "sourceUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/en/en_GB/cori/medium/en_GB-cori-medium.onnx",
+      "catalogRevision": "6992629d6fdfcf57cbf19cae34e747a532a390f6",
+      "originalBytes": 63221984,
+      "originalSha256": "2e0a55e140de672aa19b182602b407607bd2e6c35fc6020c0b1516053c02e995",
+      "upstreamHead": {
+        "x-repo-commit": "6992629d6fdfcf57cbf19cae34e747a532a390f6",
+        "x-linked-size": "63221984",
+        "x-linked-etag": "2e0a55e140de672aa19b182602b407607bd2e6c35fc6020c0b1516053c02e995"
+      },
+      "upstreamModelHashMatch": true,
+      "originalMatchesAlignmentManifest": true,
+      "alignedSha256": "e8a26a1006d40118d87cf060463ca70c3137ed24ae9fac818e50d3ce7a134fab",
+      "alignedBytes": 63222002,
+      "alignedMatchesAlignmentManifest": true,
+      "modification": "An existing alignment/duration tensor /Ceil_output_0 exposed as an additional model output. No new training performed.",
+      "localConfigSha256": "7204f5ead17759278419129290e51ebb414f09f7ac6cd0e567532592956bbbac",
+      "configUpstreamUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/en/en_GB/cori/medium/en_GB-cori-medium.onnx.json",
+      "upstreamConfig": {
+        "httpSuccess": true,
+        "size": 6354,
+        "sha256": "7204f5ead17759278419129290e51ebb414f09f7ac6cd0e567532592956bbbac"
+      },
+      "localConfigMatchesUpstream": true,
+      "localModelCardFile": "en_GB-cori-medium.MODEL_CARD.txt",
+      "localModelCardSha256": "b1cdf93d1b0586941518677eb69c4ebd2db65573c57daeb7e45d3a658aae6cb8",
+      "modelCardUpstreamUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/en/en_GB/cori/medium/MODEL_CARD",
+      "upstreamModelCard": {
+        "httpSuccess": true,
+        "size": 1171,
+        "sha256": "b1cdf93d1b0586941518677eb69c4ebd2db65573c57daeb7e45d3a658aae6cb8"
+      },
+      "localCardMatchesUpstream": true,
+      "datasetOrModelLicense": "CC BY 4.0",
+      "sourceDatasetOrCreatorReference": "https://www.openslr.org/109/",
+      "rightsNote": "NVIDIA Hi-Fi TTS and Cori Samuel/LibriVox; preserve attribution and modifications."
+    },
+    {
+      "file": "ur_PK-fasih-medium.onnx",
+      "locale": "ur-PK",
+      "gender": "Male",
+      "sourceUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/ur/ur_PK/fasih/medium/ur_PK-fasih-medium.onnx",
+      "catalogRevision": "6992629d6fdfcf57cbf19cae34e747a532a390f6",
+      "originalBytes": 64832023,
+      "originalSha256": "dd90575d8729222b1a90b3fc7137118588f7e3c89c41e4b88dfc8e4194313522",
+      "upstreamHead": {
+        "x-repo-commit": "6992629d6fdfcf57cbf19cae34e747a532a390f6",
+        "x-linked-size": "64832023",
+        "x-linked-etag": "dd90575d8729222b1a90b3fc7137118588f7e3c89c41e4b88dfc8e4194313522"
+      },
+      "upstreamModelHashMatch": true,
+      "originalMatchesAlignmentManifest": true,
+      "alignedSha256": "d9bf38150a3332e3757b7b5ab3ec41431c9eac37834943ac15a20a1a133e9937",
+      "alignedBytes": 64832031,
+      "alignedMatchesAlignmentManifest": true,
+      "modification": "An existing alignment/duration tensor ceil exposed as an additional model output. No new training performed.",
+      "localConfigSha256": "05709bd87f1b619e4d359a7d731246d09686dc11c3adce23b09ea9faa4fd4a62",
+      "configUpstreamUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/ur/ur_PK/fasih/medium/ur_PK-fasih-medium.onnx.json",
+      "upstreamConfig": {
+        "httpSuccess": true,
+        "size": 3237,
+        "sha256": "05709bd87f1b619e4d359a7d731246d09686dc11c3adce23b09ea9faa4fd4a62"
+      },
+      "localConfigMatchesUpstream": true,
+      "localModelCardFile": "MODEL_CARD",
+      "localModelCardSha256": "566fe43bd32599cb26f691f2e6e52705020e692a1b76b963f058adb1fa248151",
+      "modelCardUpstreamUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/ur/ur_PK/fasih/medium/MODEL_CARD",
+      "upstreamModelCard": {
+        "httpSuccess": true,
+        "size": 3739,
+        "sha256": "566fe43bd32599cb26f691f2e6e52705020e692a1b76b963f058adb1fa248151"
+      },
+      "localCardMatchesUpstream": true,
+      "datasetOrModelLicense": "MIT model card; v1 dataset terms unresolved",
+      "sourceDatasetOrCreatorReference": "https://huggingface.co/datasets/mahwizzzz/UAT",
+      "rightsNote": "Fasih v2 from Muhammad Noman with reported approval, inherits UAT and Hindi Rohan checkpoint; no UAT license declared.",
+      "creatorModelUrl": "https://huggingface.co/IhorShevchuk/piper-voice-ur-fasih/resolve/34436ca6cd529d3a49a80fb09d5cc2430475c0d8/ur_PK-fasih-medium-model.onnx",
+      "creatorModelHeader": {
+        "x-repo-commit": "34436ca6cd529d3a49a80fb09d5cc2430475c0d8",
+        "x-linked-size": "64832023",
+        "x-linked-etag": "dd90575d8729222b1a90b3fc7137118588f7e3c89c41e4b88dfc8e4194313522"
+      }
+    },
+    {
+      "file": "ur_PK-aegis_female-medium.onnx",
+      "locale": "ur-PK",
+      "gender": "Female",
+      "sourceUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/ur/ur_PK/aegis_female/medium/ur_PK-aegis_female-medium.onnx",
+      "catalogRevision": "6992629d6fdfcf57cbf19cae34e747a532a390f6",
+      "originalBytes": 63515589,
+      "originalSha256": "3ec306035cfd0bbc22342fee5890450708a16dd231809522731678aa583c961f",
+      "upstreamHead": {
+        "x-repo-commit": "6992629d6fdfcf57cbf19cae34e747a532a390f6",
+        "x-linked-size": "63515589",
+        "x-linked-etag": "3ec306035cfd0bbc22342fee5890450708a16dd231809522731678aa583c961f"
+      },
+      "upstreamModelHashMatch": true,
+      "originalMatchesAlignmentManifest": true,
+      "alignedSha256": "160b48de1a3ee9ff89f88f0259d66f3d3880d7ff44ddf88557f17be7dc7b320c",
+      "alignedBytes": 63515607,
+      "alignedMatchesAlignmentManifest": true,
+      "modification": "An existing alignment/duration tensor /Ceil_output_0 exposed as an additional model output. No new training performed.",
+      "localConfigSha256": "a8385c217a7e276acf5234bf01dbd0adb007a57c32ffbcc57d2db7eac3979bb6",
+      "configUpstreamUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/ur/ur_PK/aegis_female/medium/ur_PK-aegis_female-medium.onnx.json",
+      "upstreamConfig": {
+        "httpSuccess": true,
+        "size": 5236,
+        "sha256": "a8385c217a7e276acf5234bf01dbd0adb007a57c32ffbcc57d2db7eac3979bb6"
+      },
+      "localConfigMatchesUpstream": true,
+      "localModelCardFile": "ur_PK-aegis_female-medium.MODEL_CARD.txt",
+      "localModelCardSha256": "f9f16fbcfeec2c233be21c734125d6c1ada7ac0037c6ffd7751065f566b53b6e",
+      "modelCardUpstreamUrl": "https://huggingface.co/rhasspy/piper-voices/resolve/6992629d6fdfcf57cbf19cae34e747a532a390f6/ur/ur_PK/aegis_female/medium/MODEL_CARD",
+      "upstreamModelCard": {
+        "httpSuccess": true,
+        "size": 611,
+        "sha256": "f9f16fbcfeec2c233be21c734125d6c1ada7ac0037c6ffd7751065f566b53b6e"
+      },
+      "localCardMatchesUpstream": true,
+      "datasetOrModelLicense": "MIT model notice; data provenance unresolved",
+      "sourceDatasetOrCreatorReference": "https://huggingface.co/mahwizzzz/piper-voice-ur-aegis-female",
+      "rightsNote": "Aegis model publisher Muhammad Mahwiz Khalil; source training/data rights not documented; retain original MIT license.",
+      "localMitLicenseFile": "ur_PK-aegis_female-LICENSE.txt",
+      "localMitLicenseSha256": "cd1d35c4aed92378b101311aa86604bfe42cf43e3165dd0196be3e0c930bdbc0",
+      "creatorRevision": "96f25cc4b43a7f0aec4c7574ea5dd8b2abea1161",
+      "creatorModelUrl": "https://huggingface.co/mahwizzzz/piper-voice-ur-aegis-female/resolve/96f25cc4b43a7f0aec4c7574ea5dd8b2abea1161/ur_PK-aegis_female-medium.onnx",
+      "creatorModelHeader": {
+        "x-repo-commit": "96f25cc4b43a7f0aec4c7574ea5dd8b2abea1161",
+        "x-linked-size": "63515589",
+        "x-linked-etag": "3ec306035cfd0bbc22342fee5890450708a16dd231809522731678aa583c961f"
+      },
+      "creatorMitLicenseSha256": "cd1d35c4aed92378b101311aa86604bfe42cf43e3165dd0196be3e0c930bdbc0",
+      "creatorMitLicenseMatchesLocal": true
+    }
+  ]
+}

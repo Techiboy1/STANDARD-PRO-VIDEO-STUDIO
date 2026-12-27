@@ -1,4 +1,4 @@
-import os, pathlib, shutil, stat, subprocess, json, hashlib, sys, re
+import os, pathlib, shutil, stat, subprocess, json, hashlib, sys, re, zipfile
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 VERSION=json.loads((ROOT/'package.json').read_text(encoding='utf-8-sig'))['version']
 if not isinstance(VERSION,str) or not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)',VERSION):
@@ -46,11 +46,50 @@ copy(pathlib.Path(node_exe),PAYLOAD/'runtime'/'node.exe')
 node_record=next((line.split()[0] for line in (ROOT/'docs/third-party/Node-v26.13.1-SHASUMS256.txt').read_text(encoding='utf-8').splitlines() if len(line.split())==2 and line.split()[1] in ('win-x64/node.exe','*win-x64/node.exe')),None)
 with (PAYLOAD/'runtime/node.exe').open('rb') as f:
     if not node_record or hashlib.file_digest(f,'sha256').hexdigest()!=node_record.lower():raise ValueError('Node runtime does not match verified official v26.13.1 checksum.')
+# Offline Electron desktop host is pinned independently of the npm dependency lock.
+# The customer never downloads it. Extract only the exact official win32-x64
+# archive; keep every distribution file and all original Electron/Chromium notices.
+ELECTRON_VERSION='45.8.2'
+ELECTRON_ARCHIVE_SHA256='995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3'
+ELECTRON_CHECKSUMS_SHA256='237eecd4ebdd6734364b87ee292e359ecd78e05182f68e957df123ba54b20a0d'
+electron_archive_name='electron-v'+ELECTRON_VERSION+'-win32-x64.zip'
+electron_source=ROOT/'engine-packs'/('electron-official-'+ELECTRON_VERSION)
+electron_archive=electron_source/electron_archive_name
+electron_checksums=electron_source/'SHASUMS256.txt'
+def digest_filefile(p):
+    validate(p)
+    with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+if digest_filefile(electron_archive)!=ELECTRON_ARCHIVE_SHA256 or electron_archive.stat().st_size!=158598101:
+    raise ValueError('Bundled Electron official archive hash/size mismatch.')
+if digest_filefile(electron_checksums)!=ELECTRON_CHECKSUMS_SHA256:
+    raise ValueError('Bundled Electron official checksum file mismatch.')
+official_record=next((line.split()[0] for line in electron_checksums.read_text(encoding='utf-8').splitlines() if len(line.split())==2 and line.split()[1].lstrip('*')==electron_archive_name),None)
+if official_record!=ELECTRON_ARCHIVE_SHA256:raise ValueError('Electron ZIP does not match the official SHA256 record.')
+electron_target=PAYLOAD/'runtime'/'electron'
+electron_target.mkdir(parents=True,exist_ok=False)
+with zipfile.ZipFile(electron_archive) as z:
+    seen=set()
+    for info in z.infolist():
+        p=pathlib.PurePosixPath(info.filename)
+        if p.is_absolute() or not p.parts or ':' in info.filename or '\\' in info.filename or any(x in ('.','..') for x in p.parts) or stat.S_ISLNK(info.external_attr>>16):
+            raise ValueError('Unsafe official Electron archive entry.')
+        key=info.filename.rstrip('/').lower()
+        if key in seen:raise ValueError('Duplicate official Electron archive entry.')
+        seen.add(key)
+    z.extractall(electron_target)
+for rel in ('electron.exe','resources.pak','resources/default_app.asar','LICENSE','LICENSES.chromium.html'):
+    if not (electron_target/rel).is_file():raise ValueError('Missing official Electron runtime file '+rel)
+if digest_filefile(electron_target/'electron.exe')!='6c5e608d5ad6aabc47d95d1ff1769187f511c8d25a3c825ea8c06f47a2063391':
+    raise ValueError('Electron executable hash mismatch.')
+for name in ('package.json','main.cjs','shell.cjs','policy.cjs'):
+    take('installer/electron-shell/'+name)
+
 # Exact corresponding source obligations for remaining native bundles are still pending.
 license_dir=PAYLOAD/'third-party-notices';license_dir.mkdir()
 (LICENSE:=license_dir/'NOTICES.txt').write_text(f"""LOCAL EVALUATION COPY - NOT CLEARED FOR PUBLIC REDISTRIBUTION
 Studio {VERSION}
 Node.js v26.13.1: https://github.com/nodejs/node/tree/v26.13.1 (MIT and bundled third-party terms; exact official LICENSE and matching binary checksum retained in docs/third-party).
+Electron v45.8.2: official pinned Windows x64 distribution; MIT LICENSE and complete LICENSES.chromium.html retain component notices under runtime/electron. Source and SHA-256 provenance documented in docs/third-party/ELECTRON-RUNTIME.md; public redistribution obligations for all bundled components remain subject to review.
 Python portable runtime: PSF license packaged under voice-runtime/python/LICENSE.txt.
 Bundled npm libraries retain their original package files including license/NOTICE files where provided. Explicit compiled browser MIT/ISC notices are in third-party-notices/browser/; these are separate from unresolved third-party offline binary distribution obligations.
 FFmpeg & FFprobe N-128251-g6d1bfd7609-20261031: GPL version 3 or later configuration, with multiple linked third-party libraries; https://ffmpeg.org/legal.html. Exact corresponding source, patches, build scripts and dependency source archive not verified/captured. See ffmpeg-build.txt.
@@ -74,18 +113,18 @@ for name in browser_packages:
     notices=[f for f in source.iterdir() if f.is_file() and f.name.upper().startswith(('LICENSE','NOTICE','COPYING'))]
     if not notices:raise ValueError('Missing original browser dependency license text: '+name)
     for f in notices:copy(f,license_dir/'browser'/name.replace('/','__')/f.name)
-(PAYLOAD/'LOCAL-OFFLINE-INSTALLER.txt').write_text(f"STANDARD PRO VIDEO STUDIO {VERSION}\nLocal offline installer evaluation. Public redistribution pending clearance.\nLaunch from Desktop or Start menu. Studio opens the local browser, with no paid service or network setup. Activation requires your own license. Exit the tray app before setup/uninstall. Projects, outputs and assets are preserved on uninstall.\n",encoding='utf-8')
+(PAYLOAD/'LOCAL-OFFLINE-INSTALLER.txt').write_text(f"STANDARD PRO VIDEO STUDIO {VERSION}\nLocal offline installer evaluation. Public redistribution pending clearance.\nLaunch from Desktop or Start menu. Studio opens its bundled offline Electron desktop window, with no separate browser, paid service or network setup. Activation requires your own license. Exit the tray app before setup/uninstall. Projects, outputs and assets are preserved on uninstall.\n",encoding='utf-8')
 copy(D/'studio-mark.ico',PAYLOAD/'studio-mark.ico')
 # Compile the Win32 .NET launcher using Windows' existing compiler, without installing software.
 csc=os.environ.get('STUDIO_CSC_EXE') or str(pathlib.Path(os.environ.get('SystemRoot',r'C:\Windows'))/'Microsoft.NET'/'Framework64'/'v4.0.30319'/'csc.exe')
 subprocess.run([csc,'/nologo','/target:winexe','/platform:x64','/optimize+','/win32icon:'+str(PAYLOAD/'studio-mark.ico'),'/out:'+str(PAYLOAD/'StudioLauncher.exe'),'/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll',str(D/'StudioLauncher.cs')],check=True)
 # Validate that the required runtime exists and no private project or license state enters installer.
-for p in ('engine-packs/blender/blender.exe','voice-runtime/python/python.exe','voice-runtime/bin/ffmpeg.exe','voice-runtime/bin/ffprobe.exe','runtime/node.exe','dist/index.html','dist/studio-preview-sandbox.js','dist/studio-preview-worker.js','scripts/license-public-key.ts','installer/studio-updater.mjs','StudioLauncher.exe'):
+for p in ('engine-packs/blender/blender.exe','voice-runtime/python/python.exe','voice-runtime/bin/ffmpeg.exe','voice-runtime/bin/ffprobe.exe','runtime/node.exe','runtime/electron/electron.exe','installer/electron-shell/main.cjs','dist/index.html','dist/studio-preview-sandbox.js','dist/studio-preview-worker.js','scripts/license-public-key.ts','installer/studio-updater.mjs','StudioLauncher.exe'):
     if not (PAYLOAD/p).is_file():raise ValueError('Missing runtime file '+p)
 files=[p for p in PAYLOAD.rglob('*') if p.is_file()]
 for p in files:
     parts=[s.lower() for s in p.relative_to(PAYLOAD).parts]
-    if parts[0] in ('projects','output','.license-owner','.studio-license','.update-owner','.studio-update') or any(s in ('.studio-trust.json','standard-pro-video-studio-license-generator.html','studio-private-key.pem','python-path.txt') for s in parts):raise ValueError('Private file in payload '+str(p.relative_to(PAYLOAD)))
+    if parts[0] in ('projects','output','.license-owner','.studio-license','.update-owner','.studio-update','desktop-shell-profile','desktop-browser-profile') or any(s in ('.studio-trust.json','standard-pro-video-studio-license-generator.html','studio-private-key.pem','python-path.txt') for s in parts):raise ValueError('Private file in payload '+str(p.relative_to(PAYLOAD)))
     if parts[:2] in (['assets','audio'],['assets','images']):raise ValueError('User asset in payload '+str(p.relative_to(PAYLOAD)))
 # Uninstaller removes exact packaged files and empty directories only, never recursive user-data removal.
 def nsis_escape(rel):return str(rel).replace('$','$$').replace('"','$\\"')
@@ -98,9 +137,10 @@ for rel in ['runtime/node.exe','voice-runtime/python/python.exe','voice-runtime/
     p=PAYLOAD/rel
     with p.open('rb') as f:digest=hashlib.file_digest(f,'sha256').hexdigest()
     entries[rel]={'size':p.stat().st_size,'sha256':digest}
-manifest={'version':VERSION,'files':len(files),'bytes':sum(p.stat().st_size for p in files),'localOnly':True,'corePacks':entries}
+electron_entries={str(p.relative_to(PAYLOAD)):{'size':p.stat().st_size,'sha256':digest_filefile(p)} for p in electron_target.rglob('*') if p.is_file()}
+manifest={'electronRuntime':{'version':ELECTRON_VERSION,'officialArchiveSha256':ELECTRON_ARCHIVE_SHA256,'files':electron_entries},'version':VERSION,'files':len(files),'bytes':sum(p.stat().st_size for p in files),'localOnly':True,'corePacks':entries}
 (RELEASE/'LOCAL-Installer-Pack-Manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')
-print(json.dumps({k:v for k,v in manifest.items() if k!='corePacks'}),flush=True)
+print(json.dumps({k:v for k,v in manifest.items() if k not in ('corePacks','electronRuntime')}),flush=True)
 # Smoke test stage server launcher: no system install, no browser, no live app modifications.
 probe=subprocess.run([str(PAYLOAD/'StudioLauncher.exe'),'--probe'],timeout=75)
 if probe.returncode:raise ValueError('Staged launcher probe failed: '+str(probe.returncode))
