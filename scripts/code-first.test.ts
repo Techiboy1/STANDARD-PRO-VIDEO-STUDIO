@@ -26,3 +26,10 @@ test('AI prompt asks full bundle even for silent videos and gives code-defined s
  assert(!prompt.includes('For silent animations output only scenes.ts'));
 });
 
+
+import {STUDIO_CODER_BRIEF} from '../studio/coder-brief';
+import packageInfo from '../package.json';
+test('copied coder brief is versioned, beginner-guided and requires real output verification',()=>{
+ assert(STUDIO_CODER_BRIEF.includes('v'+packageInfo.version));
+ for(const text of ['ONE numbered action at a time','exact Studio module, button label','Stop after each action','Ask only about missing','Save & Make Video','Open Code File','Export MP4','unsupported','8 GB RAM','separate sound/music/voice levels'])assert(STUDIO_CODER_BRIEF.toLowerCase().includes(text.toLowerCase()),text);
+});

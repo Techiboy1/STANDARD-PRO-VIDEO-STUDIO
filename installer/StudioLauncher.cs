@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 using System.Drawing;
+using System.Runtime.InteropServices;
 
 internal static class Program {
     static string Root = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory);
@@ -61,11 +62,34 @@ internal static class Program {
                         return 0;
                     }
                     Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-                    using(var ctx=new StudioTray(url,child,signal)) Application.Run(ctx);
+                    #if STUDIO_SHELL_TEST
+                    if(args.Length==1&&args[0]=="--probe-app-window") {
+                        using(var window=new StudioWindow(Root,url)) {
+                            window.Open();
+                            DateTime limit=DateTime.UtcNow.AddSeconds(30);
+                            while(DateTime.UtcNow<limit) {
+                                if(window.WindowTitle.Contains("Standard Pro Video Studio")) {
+                                    File.WriteAllText(Path.Combine(Root,"shell-probe.txt"),"PASS\r\n"+window.WindowTitle+"\r\n"+window.LaunchCommand);
+                                    return 0;
+                                }
+                                Thread.Sleep(300);
+                            }
+                            throw new IOException("Dedicated Studio app window did not appear in 30 seconds: "+window.WindowTitle);
+                        }
+                    }
+#endif
+                    using(var ctx=new StudioTray(Root,url,child,signal)) Application.Run(ctx);
                     return 0;
                 }
             } catch(Exception ex) {
-                if(args.Length!=1||args[0]!="--probe")MessageBox.Show(ex.Message,"Standard Pro Video Studio",MessageBoxButtons.OK,MessageBoxIcon.Error);
+                                if(args.Length==1&&args[0]=="--probe") return 1;
+#if STUDIO_SHELL_TEST
+                if(args.Length==1&&args[0]=="--probe-app-window") {
+                    File.WriteAllText(Path.Combine(Root,"shell-probe.txt"),"FAIL\r\n"+ex.Message);
+                    return 1;
+                }
+#endif
+                MessageBox.Show(ex.Message,"Standard Pro Video Studio",MessageBoxButtons.OK,MessageBoxIcon.Error);
                 return 1;
             } finally {
                 if(child!=null) {
@@ -80,10 +104,10 @@ internal sealed class StudioTray:ApplicationContext {
     readonly NotifyIcon tray;
     readonly System.Windows.Forms.Timer timer;
     readonly Process child;
-    readonly string url;
+    readonly StudioWindow window;
     readonly EventWaitHandle signal;
-    public StudioTray(string url,Process child,EventWaitHandle signal) {
-        this.url=url;this.child=child;this.signal=signal;
+    public StudioTray(string root,string url,Process child,EventWaitHandle signal) {
+        this.window=new StudioWindow(root,url);this.child=child;this.signal=signal;
         tray=new NotifyIcon();tray.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
         tray.Text="Standard Pro Video Studio";tray.Visible=true;
         tray.ContextMenuStrip=new ContextMenuStrip();
@@ -95,6 +119,100 @@ internal sealed class StudioTray:ApplicationContext {
         timer=new System.Windows.Forms.Timer();timer.Interval=500;
         timer.Tick+=(o,e)=>{if(child.HasExited){ExitThread();return;}if(signal.WaitOne(0))Open();};timer.Start();Open();
     }
-    void Open(){try{Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}catch{MessageBox.Show("Open this address in your browser: "+url,"Standard Pro Video Studio");}}
-    protected override void ExitThreadCore(){timer.Stop();tray.Visible=false;tray.Dispose();timer.Dispose();base.ExitThreadCore();}
+    void Open(){try{window.Open();}catch(Exception ex){MessageBox.Show(ex.Message,"Standard Pro Video Studio",MessageBoxButtons.OK,MessageBoxIcon.Warning);}}
+    protected override void ExitThreadCore(){timer.Stop();window.Dispose();tray.Visible=false;tray.Dispose();timer.Dispose();base.ExitThreadCore();}
+}
+
+// Browser-backed desktop shell. The web engine is the locally installed Windows
+// browser, but Studio uses a private profile and app mode, not a normal browser
+// tab or the default user's profile. Never search PATH or start a URL in the shell.
+internal sealed class StudioWindow:IDisposable {
+    readonly string root,url;
+    Process browser;
+    DateTime lastOpen=DateTime.MinValue;
+    string launchCommand="";
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hWnd);
+    [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr hWnd,int nCmdShow);
+    public StudioWindow(string root,string url) {
+        this.root=root;
+        Uri uri;
+        if(!Uri.TryCreate(url,UriKind.Absolute,out uri)||uri.Scheme!="http"||uri.Host!="127.0.0.1"||uri.Port<1)
+            throw new ArgumentException("Studio requires a local loopback address.");
+        this.url=url;
+    }
+    static string InstalledBrowser(string folder,string relative) {
+        if(String.IsNullOrEmpty(folder))return null;
+        string file=Path.Combine(folder,relative);
+        return File.Exists(file)?file:null;
+    }
+    string Locate(string relative) {
+        string first=InstalledBrowser(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),relative);
+        if(first!=null)return first;
+        first=InstalledBrowser(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),relative);
+        if(first!=null)return first;
+        return InstalledBrowser(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),relative);
+    }
+    // The private profile lives outside the bundled application files and is not
+    // overwritten by the signed core updater. Separate Edge/Chrome profiles
+    // ensure the two products do not reuse one another's profile databases.
+    public void Open() {
+        if(browser!=null) {
+            try {
+                if(!browser.HasExited) {
+                    browser.Refresh();
+                    IntPtr handle=browser.MainWindowHandle;
+                    if(handle!=IntPtr.Zero) {
+                        if(IsIconic(handle))ShowWindowAsync(handle,9);
+                        SetForegroundWindow(handle);
+                        return;
+                    }
+                    if(DateTime.UtcNow-lastOpen<TimeSpan.FromSeconds(8))return;
+                }
+            }catch(InvalidOperationException){}
+            browser.Dispose();browser=null;
+        }
+        Exception failure=null;
+        string[] engines={"edge","chrome"};
+        string[] relative={@"Microsoft\Edge\Application\msedge.exe",@"Google\Chrome\Application\chrome.exe"};
+        for(int i=0;i<engines.Length;i++) {
+            string binary=Locate(relative[i]);
+            if(binary==null)continue;
+            string profile=Path.Combine(root,"desktop-browser-profile",engines[i]);
+            Directory.CreateDirectory(profile);
+            string arguments="--app=\""+url+"\" --user-data-dir=\""+profile+"\" --no-first-run --no-default-browser-check --disable-background-mode --disable-background-networking --disable-sync --disable-extensions";
+            try {
+                var psi=new ProcessStartInfo(binary,arguments);
+                psi.UseShellExecute=false;psi.WorkingDirectory=Path.GetDirectoryName(binary);
+                browser=Process.Start(psi);
+                if(browser==null)throw new IOException("The browser engine did not start.");
+                lastOpen=DateTime.UtcNow;
+                launchCommand=binary+" "+arguments;
+                return;
+            }catch(Exception ex) { failure=ex; }
+        }
+        if(failure!=null)throw new IOException("Studio's dedicated window could not start. Check the installed Microsoft Edge or Google Chrome browser engine.",failure);
+        throw new IOException("Studio requires Microsoft Edge (included with most Windows installations) or Google Chrome to open its dedicated window. No online service is needed.");
+    }
+    internal string WindowTitle {
+        get {
+            try { if(browser!=null&&!browser.HasExited){browser.Refresh();return browser.MainWindowTitle??"";} }
+            catch(InvalidOperationException){}
+            return "";
+        }
+    }
+    internal string LaunchCommand { get {return launchCommand;} }
+    public void Dispose() {
+        if(browser==null)return;
+        // Only request closing the app window from the process we launched.
+        // No global browser-process termination or user profile access.
+        try {
+            if(!browser.HasExited) {
+                browser.Refresh();
+                if(browser.MainWindowHandle!=IntPtr.Zero&&WindowTitle.Contains("Standard Pro Video Studio"))
+                    browser.CloseMainWindow();
+            }
+        }catch{}
+        browser.Dispose();browser=null;
+    }
 }

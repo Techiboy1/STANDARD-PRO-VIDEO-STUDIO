@@ -42,11 +42,15 @@ for name in ('rain-safe.blend','forest-bird-safe.blend'):take('engine-packs/char
 node_exe=os.environ.get('STUDIO_NODE_EXE') or shutil.which('node.exe') or shutil.which('node')
 if not node_exe:raise ValueError('Set STUDIO_NODE_EXE to the local Node executable.')
 copy(pathlib.Path(node_exe),PAYLOAD/'runtime'/'node.exe')
-# Notice only: exact corresponding sources and Node license-file capture still pending.
+# Validate the exact official Windows x64 Node binary before staging its notices.
+node_record=next((line.split()[0] for line in (ROOT/'docs/third-party/Node-v26.13.1-SHASUMS256.txt').read_text(encoding='utf-8').splitlines() if len(line.split())==2 and line.split()[1] in ('win-x64/node.exe','*win-x64/node.exe')),None)
+with (PAYLOAD/'runtime/node.exe').open('rb') as f:
+    if not node_record or hashlib.file_digest(f,'sha256').hexdigest()!=node_record.lower():raise ValueError('Node runtime does not match verified official v26.13.1 checksum.')
+# Exact corresponding source obligations for remaining native bundles are still pending.
 license_dir=PAYLOAD/'third-party-notices';license_dir.mkdir()
 (LICENSE:=license_dir/'NOTICES.txt').write_text(f"""LOCAL EVALUATION COPY - NOT CLEARED FOR PUBLIC REDISTRIBUTION
 Studio {VERSION}
-Node.js v26.13.1: https://github.com/nodejs/node/tree/v26.13.1 (MIT and bundled third-party terms; exact LICENSE text to be captured before redistribution).
+Node.js v26.13.1: https://github.com/nodejs/node/tree/v26.13.1 (MIT and bundled third-party terms; exact official LICENSE and matching binary checksum retained in docs/third-party).
 Python portable runtime: PSF license packaged under voice-runtime/python/LICENSE.txt.
 Bundled npm libraries retain their original package files including license/NOTICE files where provided. Explicit compiled browser MIT/ISC notices are in third-party-notices/browser/; these are separate from unresolved third-party offline binary distribution obligations.
 FFmpeg & FFprobe N-128251-g6d1bfd7609-20261031: GPL version 3 or later configuration, with multiple linked third-party libraries; https://ffmpeg.org/legal.html. Exact corresponding source, patches, build scripts and dependency source archive not verified/captured. See ffmpeg-build.txt.
@@ -55,7 +59,7 @@ Piper TTS 1.9.2: GPL-3.0-or-later. https://github.com/OHF-Voice/piper1-gpl ; pac
 ONNX Runtime: MIT; numpy, packaging, protobuf and other dependencies retain package metadata and original license files. Alignment output models are derived from original voice models by exposing alignment data from existing network outputs, as documented in the attached alignment manifest.
 Original voice cards remain under voice-runtime. Joe voice CC0, LJSpeech public-domain source, Cori dataset CC BY 4.0 (NVIDIA Hi-Fi Multi-Speaker English TTS, and Cori Samuel/LibriVox), Northern English male CC BY-SA 4.0 (OpenSLR 83; retain ShareAlike for derivatives as applicable), Urdu Aegis female MIT and Fasih male MIT as marked in source cards; downstream commercial/redistribution rights and source/model license provenance require review. This installer does not impose additional restrictions on third-party code or assets; restrictions apply only to Standard Pro proprietary portions as permitted.
 Rain and Forest Bird derived assets: CC BY 4.0 Blender Foundation/Blender Studio. See docs/third-party/BLENDER-STUDIO-CHARACTER-LICENSES.md for source attribution and modifications. Original archives intentionally excluded.
-The user-created content and private license signer/activation have not been distributed. This local package must not be uploaded or shared until corresponding-source obligations and all exact component licenses are cleared. No paid tools used.
+No customer content, private license signer, activation state, or private update key is contained in this setup. This local package must not be uploaded or shared until corresponding-source obligations and all exact component licenses are cleared. No paid tools used.
 """,encoding='utf-8')
 ff=subprocess.run([str(PAYLOAD/'voice-runtime/bin/ffmpeg.exe'),'-version'],capture_output=True,text=True,check=True)
 (license_dir/'ffmpeg-build.txt').write_text(ff.stdout,encoding='utf-8')

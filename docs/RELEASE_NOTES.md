@@ -1,5 +1,10 @@
 # Release Notes
 
+## Version 1.0.7 - 28 December 2026 (signed release maintenance)
+- Stable release metadata now clearly rejects missing, duplicate, incomplete or wrong-version signed update assets. Release preflight validates the signed manifest and exact archive before publication.
+- Updated version history, User Guide and coder-copy text. The temporary v1.0.6 evaluation installer entry is not a Studio application release and must not be used as an update.
+- The new full local setup includes a dedicated app-mode launcher; existing v1.0.4 launchers require the full setup once for this change. Compatible signed core updates preserve runtime packs and customer data.
+
 ## Version 1.0.5 - 27 December 2026 (signed core update)
 - First independently signed downloadable Studio core update, for installed v1.0.4 and compatible later versions.
 - Update manifest and SHA-256-verified compressed core package published with release; original offline engine, voice and character packs remain installed and unchanged.
@@ -43,4 +48,4 @@
 
 ## Release and safety status
 - Review executable code before native MP4 export. Protected preview does not automatically grant native file access.
-- Public installer redistribution requires third-party license and corresponding-source clearance. Independent signed automatic binary updates are not enabled. The browser demo remains separate from licensed desktop rendering.
+- Public installer redistribution requires third-party license and corresponding-source clearance. Compatible signed core updates are enabled for installed version 1.0.4 and later; no automatic full-installer download or silent installation. The browser demo remains separate from licensed desktop rendering.

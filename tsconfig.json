@@ -32,6 +32,7 @@
     "demo/public/preview-worker.js",
     ".demo-npm-cache",
     "installer/build-v*/**",
+    "releases/**",
     ".stage-*/**"
   ]
 }

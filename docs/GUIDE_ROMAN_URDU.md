@@ -1,4 +1,4 @@
-# Complete User Guide | Standard Pro Video Studio 1.0.5
+# Complete User Guide | Standard Pro Video Studio 1.0.7
 
 ## 1. Start here: you do not need to be a designer or coder
 This Studio turns complete video code into editable animation previews and MP4 videos. You can ask an AI assistant or a human coder for the code. Tell them your story in ordinary words; they do the coding. Studio handles the rendering on your computer. All basic editing, rendering, sound generation and the optional bundled Blender engine work locally. Internet is needed only when you use an external AI service or Studio checks official GitHub releases (at startup, periodically or when you click Check for updates).
@@ -21,7 +21,7 @@ The Studio's minimum target is an 8 GB RAM, 64-bit Windows 10/11 computer with a
 The local workspace includes Node.js, Python/Piper voice models with offline phoneme alignment, FFmpeg/FFprobe and a separately loaded optional Blender pack. The Main PC has a verified local pack. The public source release does not include the offline runtime binaries. A full offline owner-only installer may be built separately; public distribution requires third-party rights and corresponding-source clearance. The source workspace currently opens locally at http://127.0.0.1:3000.
 
 ### Open the local offline installer version
-After installation, open Standard Pro Video Studio using the emerald video-clapperboard icon on your Desktop or Start menu. All existing runtime packs are included in the local evaluation setup. Exit the Studio tray icon before running a new local installer. Your existing projects and activation are retained; public installer distribution is not yet cleared.
+After installation, open Standard Pro Video Studio using the emerald video-clapperboard icon on your Desktop or Start menu. All existing runtime packs are included in the local evaluation setup. Version 1.0.7 full setup is intended to open Studio in a dedicated app window instead of a normal browser tab. Older launchers require the new full setup once; a signed core update cannot replace the launcher. Exit the Studio tray icon before running a new local installer. Your existing projects and activation are retained; public installer distribution is not yet cleared.
 
 ## 3. The top bar and project modules
 - New Projects shows unfinished projects and the New Project button.
@@ -141,7 +141,7 @@ New Projects > Resume Draft reopens unfinished work. Delete Draft/Project asks f
 Back up local projects (including their references and generated Blender assets), assets/audio, assets/images and output. Keep owner license keys and private project files out of the public repository. Public source releases are different from customer videos and owner keys.
 
 ## 16. Updates and release notes
-Open Updates & User Guide > Updates. The current version is shown first. Studio checks official stable GitHub releases on startup and periodically; click Check for updates to refresh. Below the button, Release Notes lists changes by version and identifies local unreleased workspace additions. User Guide is the second tab. The signed binary installer updater is not enabled yet; nothing installs silently. The online demo allows browser preview only, not desktop Blender/Voice Studio backend, desktop updates or MP4 export.
+Open Updates & User Guide > Updates. The current version is shown first. Studio checks official stable GitHub releases on startup and periodically; click Check for updates to refresh. Below the button, Release Notes lists changes by version and identifies local unreleased workspace additions. User Guide is the second tab. Installed versions 1.0.4 and later can download compatible signed core updates. If Download Update is unavailable, read the status; a release missing signed files will not install. Save your work, exit from the tray, then reopen. Nothing installs silently. The online demo allows browser preview only, not desktop Blender/Voice Studio backend, desktop updates or MP4 export.
 
 ## 17. Troubleshooting
 - Code syntax error: copy the exact error to the coder. Replace the full code or Open Code File; do not paste an incomplete fragment.
@@ -155,7 +155,7 @@ Open Updates & User Guide > Updates. The current version is shown first. Studio 
 - PC feels slow: Eco Preview and Eco encoder threads reduce workload without changing code-defined final resolution. Heavy projects may take longer.
 
 ## 18. Quality, safety and support
-Studio renders authored content, not automatic cinema-quality AI footage. Good videos depend on detailed scene code, assets, animation, camera, dialogue and the chosen renderer. Actual 4K native export, local Urdu/English voice timing, optional real Blender shot composition, and representative previews/MP4s have been tested; full arbitrary long projects and every expressive accent are not certified. Keep the loopback Studio local, use authorized assets, and never approve untrusted native code. Public installer redistribution review and signed automatic updates remain pending.
+Studio renders authored content, not automatic cinema-quality AI footage. Good videos depend on detailed scene code, assets, animation, camera, dialogue and the chosen renderer. Actual 4K native export, local Urdu/English voice timing, optional real Blender shot composition, and representative previews/MP4s have been tested; full arbitrary long projects and every expressive accent are not certified. Keep the loopback Studio local, use authorized assets, and never approve untrusted native code. Public full-installer redistribution review remains pending. Signed compatible core updates are available for installed versions 1.0.4 and later.
 Support: Standard Pro by Techi | Call / WhatsApp 03399012829.
 
 
