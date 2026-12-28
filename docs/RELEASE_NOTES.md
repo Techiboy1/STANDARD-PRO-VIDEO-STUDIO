@@ -1,5 +1,11 @@
 # Release Notes
 
+## Version 1.0.9 - 29 December 2026 (offline encoder and source update)
+- Full setup replaces the packaged FFmpeg/FFprobe with the pinned BtbN 9.1 GPL build; existing voices, Blender, rigs, Electron and project features are preserved.
+- H.264, HEVC and AAC retained. Older installed engines require the full setup; compatible signed core updates do not change engines.
+- Seven reviewed Blender/Piper Python adapters retain explicit GPL-compatible terms; upstream component licenses remain separate.
+- Updated English User Guide and coder-copy text.
+
 ## Version 1.0.8 - 28 December 2026 (offline Electron desktop setup)
 - Full local setup bundles a standalone Electron desktop window, not a conventional Chrome/Edge tab. Upgrading the previous shell requires the full setup once. Compatible signed application-core updates remain separate.
 - All existing offline speech, visual and video tools are kept. Exact voice model source and attribution evidence accompanies the local setup; full-binary redistribution clearance remains pending.

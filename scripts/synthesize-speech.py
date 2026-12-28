@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Standard Pro (original contributions)
+# SPDX-License-Identifier: GPL-3.0-or-later
 import json,sys,os,subprocess,tempfile,wave,math,pathlib,collections,struct,bisect,unicodedata
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 RATE=24000
