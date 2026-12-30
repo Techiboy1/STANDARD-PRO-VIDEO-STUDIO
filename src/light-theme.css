@@ -56,7 +56,7 @@ html[data-theme="light"] #root [class~="text-[#F1F5F9]"]{color:#17212A;}
 html[data-theme="light"] #root [class~="text-[#F87171]"]{color:#B91C1C;}
 html[data-theme="light"] #root [class~="text-[#FECACA]"]{color:#991B1B;}
 /* Keep branding and primary actions distinct across themes. */
-html[data-theme="light"] #root header,html[data-theme="light"] #root header [class~="text-white"] {color:white}
+html[data-theme="light"] #root header.studio-neon-topbar,html[data-theme="light"] #root header [class~="text-white"] {color:white}
 html[data-theme="light"] #root header select {color-scheme:dark}
 html[data-theme="light"] #root .studio-neon-primary {background:#0F766E;color:white}
 html[data-theme="light"] #root .studio-neon-primary:hover:not(:disabled) {background:#115E59;color:white}

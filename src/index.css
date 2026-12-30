@@ -79,7 +79,7 @@ input[type="range"].studio-range::-moz-range-thumb {
   border: 2px solid #121417;
 }
 
-/* Professional graphite theme. Restrained accent, neutral surfaces, no neon glow. */
+/* Professional graphite workspace with a neon-only module header. */
 :root {
   color-scheme: dark;
   --studio-accent: #14b8a6;
@@ -87,7 +87,30 @@ input[type="range"].studio-range::-moz-range-thumb {
   --studio-panel: #1c2025;
   --studio-text: #f1f5f9;
 }
-.studio-neon-topbar { background: #171a1e; border-bottom: 1px solid #333a42; }
+/* The animated-looking light treatment is static, scoped to the top module bar. */
+.studio-neon-topbar {
+  color: #fff;
+  color-scheme: dark;
+  background: radial-gradient(ellipse at 9% -60%, #02e8ff88 0%, transparent 51%), radial-gradient(ellipse at 89% 155%, #f152ff85 0%, transparent 56%), linear-gradient(110deg,#082e4a 0%,#19204e 40%,#38206b 76%,#37164c 100%);
+  border-bottom: 2px solid #82f7ff;
+  box-shadow: inset 0 1px 0 #dbd6ff70, 0 2px 12px #2de9ff38;
+}
+.studio-neon-topbar .studio-header-control,
+.studio-neon-topbar .demo-top {
+  background: #101b36;
+  color: #fff;
+  border-color: #83e5ff91;
+  box-shadow: inset 0 1px 0 #ad96ff33, 0 0 6px #4edaff27;
+}
+.studio-neon-topbar .studio-header-control:hover:not(:disabled),
+.studio-neon-topbar .demo-top:hover:not(:disabled) {
+  background: #27345f;
+  border-color: #c6faff;
+}
+.studio-neon-topbar .studio-header-control:focus-visible,
+.studio-neon-topbar .demo-top:focus-visible { outline: 2px solid #d9fbff; outline-offset: 2px; }
+.studio-neon-topbar .studio-header-byline { color: #d8e6ff; }
+.studio-neon-topbar select option { background: #101b36; color: #fff; }
 .studio-neon-brand { color: #f1f5f9; }
 .studio-neon-indicator { background: #14b8a6; }
 .studio-neon-panel { background: #1c2025; border-color: #333a42; }

@@ -3,3 +3,14 @@ test('updates has only Updates and User Guide tabs with version before update bu
 
 import {StudioHeader} from '../src/components/StudioHeader';
 test('desktop red update badge appears only when a newer official release is confirmed',()=>{const props={activeModule:'new' as const,theme:'dark' as const,onToggleTheme:()=>{},onSelectTab:()=>{},canBack:false,canForward:false,navigationLocked:false,onBack:()=>{},onForward:()=>{},onSelectModule:()=>{}};assert(!renderToStaticMarkup(React.createElement(StudioHeader,{...props,updateAvailable:false})).includes('New Studio update available'));const html=renderToStaticMarkup(React.createElement(StudioHeader,{...props,updateAvailable:true}));assert(html.includes('New Studio update available')&&html.includes('bg-red-500'));});
+
+import fs from 'node:fs';
+test('neon treatment is scoped to the Studio header and preserves controls in both themes',()=>{
+ const props={activeModule:'new' as const,theme:'dark' as const,onToggleTheme:()=>{},onSelectTab:()=>{},canBack:true,canForward:true,navigationLocked:false,onBack:()=>{},onForward:()=>{},onSelectModule:()=>{}};
+ for(const theme of ['dark','light'] as const){const html=renderToStaticMarkup(React.createElement(StudioHeader,{...props,theme,updateAvailable:true}));assert.match(html,/<header class="[^"]*studio-neon-topbar/);assert.match(html,/studio-header-control/);assert(html.includes('Select module')&&html.includes('New Studio update available'));assert(!html.includes('bg-[#047857]'));}
+ const css=fs.readFileSync('src/index.css','utf8');assert.match(css,/\.studio-neon-topbar\s*\{[^}]*linear-gradient/s);assert.match(css,/\.studio-neon-topbar \.studio-header-control/);
+});
+test('updates identifies the installed build rather than mislabeling it as workspace',()=>{
+ const info={currentVersion:'1.0.9',latestVersion:'1.0.10',available:true,status:'Update available',installerUpdates:true,downloadable:true};
+ const html=renderToStaticMarkup(React.createElement(UpdatesView,{updates:{info,busy:false,error:'',check:()=>{}}}));assert(html.includes('Installed desktop'));assert(!html.includes('Local workspace'));assert(html.includes('Download Update'));
+});

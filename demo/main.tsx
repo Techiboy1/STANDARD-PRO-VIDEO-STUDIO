@@ -27,9 +27,9 @@ function DemoApp(){
  const remove=(p:DemoProject)=>{if(confirm('Delete "'+p.title+'" from this browser demo?')){setProjects(v=>v.filter(x=>x.id!==p.id));void removeDemoReference(p.id).catch(()=>{});}};
  const mode=screen.page==='guide'?'guide':screen.page==='saved'?'saved':'new';
  const shown=mode==='new'||mode==='saved'?visibleDemoProjects(projects,mode).filter(p=>p.title.toLowerCase().includes(search.toLowerCase())):[];
- return <div className="h-screen flex flex-col bg-[#121417] text-[#F1F5F9] overflow-hidden"><header className="shrink-0 bg-[#047857] text-white px-4 py-3 flex flex-wrap gap-3 items-center">
+ return <div className="h-screen flex flex-col bg-[#121417] text-[#F1F5F9] overflow-hidden"><header className="shrink-0 studio-neon-topbar text-white px-4 py-3 flex flex-wrap gap-3 items-center">
  <img src="/studio-mark.svg" className="w-8 h-8" alt=""/><span className="font-bold">Video Studio</span><span className="text-xs bg-black/30 px-2 py-1 rounded">ONLINE DEMO</span>
- <select aria-label="Select module" className="bg-[#065F46] text-white rounded border border-emerald-200/50 p-2 text-sm" value={mode} onChange={e=>go({page:e.target.value as Screen['page']})}><option value="new">New Projects</option><option value="saved">Saved Projects</option><option value="guide">User Guide</option></select>
+ <select aria-label="Select module" className="studio-header-control text-white rounded border p-2 text-sm" value={mode} onChange={e=>go({page:e.target.value as Screen['page']})}><option value="new">New Projects</option><option value="saved">Saved Projects</option><option value="guide">User Guide</option></select>
  <button aria-label="Back" disabled={idx===0} onClick={()=>step(-1)} className="demo-top"><ChevronLeft size={18}/></button><button aria-label="Forward" disabled={idx===history.length-1} onClick={()=>step(1)} className="demo-top"><ChevronRight size={18}/></button>
  <div className="ml-auto flex items-center gap-3"><button className="demo-top" onClick={()=>setTheme(t=>t==='dark'?'light':'dark')}>{theme==='dark'?<Sun size={17}/>:<Moon size={17}/>} {theme==='dark'?'Light':'Dark'}</button><span className="text-sm font-semibold">Standard Pro by Techi</span></div>
  </header>

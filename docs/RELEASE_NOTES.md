@@ -1,5 +1,10 @@
 # Release Notes
 
+## Version 1.0.10 - 30 December 2026 (neon module bar and maintenance)
+- New premium cyan/violet neon top module bar only, with clear controls in both light and dark mode. Existing workspace colors and red update badge preserved.
+- Corrected installed desktop label; updated the guide, README and coder brief to identify the public v1.0.9 full setup and signed v1.0.10 core.
+- Existing offline engines, character packs, voices, licenses and projects are unchanged. Fresh installations use the official v1.0.9 setup, then the signed core update.
+
 ## Version 1.0.9 - 29 December 2026 (offline encoder and source update)
 - Full setup replaces the packaged FFmpeg/FFprobe with the pinned BtbN 9.1 GPL build; existing voices, Blender, rigs, Electron and project features are preserved.
 - H.264, HEVC and AAC retained. Older installed engines require the full setup; compatible signed core updates do not change engines.
