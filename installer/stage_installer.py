@@ -27,7 +27,7 @@ def take(rel):copy(ROOT/rel,PAYLOAD/rel)
 for rel in ('server.ts','package.json','package-lock.json','tsconfig.json','README.md','dist','studio','templates','node_modules','assets/README.md'):take(rel)
 for rel in ('GUIDE_ROMAN_URDU.md','MASTER_REFERENCE.md','RELEASE_NOTES.md','BUILT_IN_VOICE_RUNTIME.md','third-party'):
     take('docs/'+rel)
-scripts='blender-assets.ts blender-engine.ts blender-library-shot.py blender-professional-cast.py blender-shot.py character-library.ts cinematic-skill-engine.ts github-updates.ts license-crypto.ts license-public-key.ts license-state.ts local-tools.ts native-code-approval.ts project-audio.ts project-loader.ts project-metadata.ts protect-license.ps1 reference-image.ts render-core.ts render-launcher.ts render-settings.ts render-worker.ts security-policy.ts serial-render-queue.ts shared-images.ts speak-windows.ps1 speech-plan.ts speech.ts synthesize-speech.py video-code-input.ts voice-lab-engine.ts'.split()
+scripts='blender-assets.ts blender-engine.ts blender-library-shot.py blender-professional-cast.py blender-shot.py character-library.ts cinematic-skill-engine.ts github-updates.ts update-workflow.ts license-crypto.ts license-public-key.ts license-state.ts local-tools.ts native-code-approval.ts project-audio.ts project-loader.ts project-metadata.ts protect-license.ps1 reference-image.ts render-core.ts render-launcher.ts render-settings.ts render-worker.ts security-policy.ts serial-render-queue.ts shared-images.ts speak-windows.ps1 speech-plan.ts speech.ts synthesize-speech.py video-code-input.ts voice-lab-engine.ts'.split()
 for name in scripts:take('scripts/'+name)
 # Desktop signed-update bootstrap helper is an explicit, non-secret runtime file.
 take('installer/studio-updater.mjs')

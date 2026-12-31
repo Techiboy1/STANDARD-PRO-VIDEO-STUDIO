@@ -1,5 +1,8 @@
 # Release Notes
 
+## Version 1.0.11 - 31 December 2026 (Pharmacy-style update flow)
+- Visible download byte progress, verified-ready state and direct Install & Restart control on installed Windows desktop; the immutable launcher verifies and applies the signed core. Versions 1.0.9 and 1.0.10 need a final tray exit and reopen to receive this update; later updates use the new button. Existing projects, licenses, runtime and packs remain unchanged.
+
 ## Version 1.0.10 - 30 December 2026 (neon module bar and maintenance)
 - New premium cyan/violet neon top module bar only, with clear controls in both light and dark mode. Existing workspace colors and red update badge preserved.
 - Corrected installed desktop label; updated the guide, README and coder brief to identify the public v1.0.9 full setup and signed v1.0.10 core.

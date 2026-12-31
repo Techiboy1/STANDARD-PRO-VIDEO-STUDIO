@@ -14,3 +14,8 @@ test('updates identifies the installed build rather than mislabeling it as works
  const info={currentVersion:'1.0.9',latestVersion:'1.0.10',available:true,status:'Update available',installerUpdates:true,downloadable:true};
  const html=renderToStaticMarkup(React.createElement(UpdatesView,{updates:{info,busy:false,error:'',check:()=>{}}}));assert(html.includes('Installed desktop'));assert(!html.includes('Local workspace'));assert(html.includes('Download Update'));
 });
+test('verified pending release offers direct install and restart, never manual tray exit',()=>{
+ const info={currentVersion:'1.0.9',latestVersion:'1.0.10',available:true,status:'Update available',installerUpdates:true,downloadable:true,pendingVersion:'1.0.10',restartSupported:true};
+ const html=renderToStaticMarkup(React.createElement(UpdatesView,{updates:{info,busy:false,error:'',check:()=>{}}}));
+ assert(html.includes('Install &amp; Restart'));assert(!html.includes('exit Studio from the tray'));
+});

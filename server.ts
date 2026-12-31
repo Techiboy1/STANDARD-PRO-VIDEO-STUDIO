@@ -33,7 +33,8 @@ import { saveProjectFile, compileProjectCode, saveProjectBundle, approveProjectD
 import { parseVideoSettings, makeGuidedConfig } from './studio/project-settings';
 import { confirmReviewedCode } from './scripts/native-code-approval';
 import { checkGitHubRelease } from './scripts/github-updates';
-import {downloadPending,pendingVersion} from './installer/studio-updater.mjs';
+import {pendingVersion} from './installer/studio-updater.mjs';
+import {downloadWithProgress,prepareRestart,supportsRestart,type UpdateProgress} from './scripts/update-workflow';
 import {auditionVoiceLab} from './scripts/voice-lab-engine';
 import {generateSpeech,readSpeechLipSync} from './scripts/speech';
 import {prepareProjectAudio} from './scripts/project-audio';
@@ -72,6 +73,7 @@ async function createApp() {
   const production = process.env.NODE_ENV === 'production' || process.argv.includes('--production');
   app.disable('x-powered-by');
   app.set('trust proxy', false);
+  let updateRestartBusy=false,activeMutations=0,activeAudio=0;
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
@@ -83,6 +85,11 @@ async function createApp() {
     next();
   });
   app.use(express.json({ limit: '600kb', strict: true }));
+  app.use((req,res,next)=>{
+    if(!req.path.startsWith('/api/')||['GET','HEAD'].includes(req.method)||req.path.startsWith('/api/updates/'))return next();
+    if(updateRestartBusy)return res.status(409).json({error:'Studio is restarting. Please wait.'});
+    activeMutations++;let counted=true;const done=()=>{if(counted){counted=false;activeMutations--;}};res.once('finish',done);res.once('close',done);next();
+  });
   app.get('/api/license/status',(_req,res)=>res.json(licenseStatus()));
   app.post('/api/license/activate',(req,res)=>{
     const result=activateLicense(req.body?.key);res.status(result.valid?200:403).json(result);
@@ -165,11 +172,12 @@ async function createApp() {
     finally{if(staged&&fs.existsSync(staged))fs.unlinkSync(staged);}
   });
   app.post('/api/audio-mix',async(req,res)=>{
+    activeAudio++;
     try{
       const validated=validateAudioBundle(req.body?.config,req.body?.cues);
       const {filename,lipSync:track}=await prepareProjectAudio(validated.config,validated.subtitles);
       res.json({filename,lipSync:track?{fps:track.fps,frames:Buffer.from(track.frames).toString('base64'),alignment:track.alignment}:null});
-    }catch(err){res.status(400).json({error:err instanceof Error?err.message:'Audio preparation failed.'});}
+    }catch(err){res.status(400).json({error:err instanceof Error?err.message:'Audio preparation failed.'});}finally{activeAudio--;}
   });
   app.post('/api/tools/voice-lab',async(req,res)=>{
    if(voiceLabBusy||blenderBusy||renderQueue.size>0)return res.status(409).json({error:'Wait for the current local render/voice job to finish.'});
@@ -179,11 +187,12 @@ async function createApp() {
    finally{voiceLabBusy=false;}
   });
   app.post('/api/speech',async(req,res)=>{
+    activeAudio++;
     try{
       const filename=await generateSpeech(req.body?.duration,req.body?.cues);
       const track=filename?await readSpeechLipSync(filename):null;
       res.json({filename,lipSync:track?{fps:track.fps,frames:Buffer.from(track.frames).toString('base64'),alignment:track.alignment}:null});
-    }catch(err){res.status(400).json({error:err instanceof Error?err.message:'Voice generation failed.'});}
+    }catch(err){res.status(400).json({error:err instanceof Error?err.message:'Voice generation failed.'});}finally{activeAudio--;}
   });
   app.get('/audio/:filename',(req,res)=>{
     try{
@@ -198,19 +207,43 @@ async function createApp() {
 
   const updaterEnabled=process.env.STUDIO_UPDATER_ENABLED==='1' && fs.existsSync(resolveSafePath(ROOT_DIR,'LOCAL-OFFLINE-INSTALLER.txt'));
   let updateDownloadBusy=false;
+  let updateProgress:UpdateProgress|null=null;
+  const restartSupported=updaterEnabled&&supportsRestart(ROOT_DIR);
   app.get('/api/updates', async (_req,res)=>{
     try{
       const manifest=JSON.parse(fs.readFileSync(resolveSafePath(ROOT_DIR,'package.json'),'utf8'));
-      const info=await checkGitHubRelease(manifest.version);res.json({...info,installerUpdates:updaterEnabled,downloadable:updaterEnabled&&('coreAvailable' in info)&&info.coreAvailable===true,pendingVersion:updaterEnabled?pendingVersion(ROOT_DIR):null});
-    }catch{res.status(503).json({error:'Could not check official GitHub releases. Internet is only needed for updates.'});}
+      const info=await checkGitHubRelease(manifest.version);res.json({...info,installerUpdates:updaterEnabled,downloadable:updaterEnabled&&('coreAvailable' in info)&&info.coreAvailable===true,pendingVersion:updaterEnabled?pendingVersion(ROOT_DIR):null,restartSupported});
+    }catch{const pending=updaterEnabled?pendingVersion(ROOT_DIR):null;if(pending){const currentVersion=JSON.parse(fs.readFileSync(resolveSafePath(ROOT_DIR,'package.json'),'utf8')).version;return res.json({currentVersion,latestVersion:pending,available:true,status:'Verified update already downloaded. Internet is not required to install.',installerUpdates:updaterEnabled,downloadable:false,pendingVersion:pending,restartSupported});}res.status(503).json({error:'Could not check official GitHub releases. Internet is only needed for updates.'});}
   });
 
+  app.get('/api/updates/download-status',(_req,res)=>res.json({progress:updateProgress,busy:updateDownloadBusy}));
   app.post('/api/updates/download',async (_req,res)=>{
     if(!updaterEnabled)return res.status(409).json({error:'Install the full Windows setup once to enable downloads.'});
-    if(updateDownloadBusy||blenderBusy||voiceLabBusy||renderQueue.size>0)return res.status(409).json({error:'Finish the current render or download first.'});
-    updateDownloadBusy=true;try{const manifest=JSON.parse(fs.readFileSync(resolveSafePath(ROOT_DIR,'package.json'),'utf8'));const info=await checkGitHubRelease(manifest.version);if(!info.available||!info.latestVersion||!('coreAvailable' in info)||!info.coreAvailable)throw Error('No downloadable core update is available.');const version=await downloadPending(ROOT_DIR,info.latestVersion);res.json({pendingVersion:version,status:'Update verified and downloaded. Exit Studio from the tray and reopen to install.'});}catch(e){res.status(400).json({error:e instanceof Error?e.message:'Update download failed.'});}finally{updateDownloadBusy=false;}
+    if(updateDownloadBusy||updateRestartBusy||blenderBusy||voiceLabBusy||renderQueue.size>0)return res.status(409).json({error:'Finish the current render or download first.'});
+    updateDownloadBusy=true;updateProgress={phase:'checking',received:0,total:null};
+    try{
+      const manifest=JSON.parse(fs.readFileSync(resolveSafePath(ROOT_DIR,'package.json'),'utf8'));
+      const info=await checkGitHubRelease(manifest.version);
+      if(!info.available||!info.latestVersion||!('coreAvailable' in info)||!info.coreAvailable)throw Error('No downloadable core update is available.');
+      const version=await downloadWithProgress(ROOT_DIR,info.latestVersion,p=>{updateProgress=p;});
+      updateProgress={phase:'ready',received:updateProgress?.received??0,total:updateProgress?.total??null};
+      res.json({pendingVersion:version,status:'Update verified and downloaded. Click Install & Restart.'});
+    }catch(e){const error=e instanceof Error?e.message:'Update download failed.';updateProgress={phase:'error',received:0,total:null,error};res.status(400).json({error});}
+    finally{updateDownloadBusy=false;}
   });
-
+  app.post('/api/updates/restart',async (_req,res)=>{
+    if(!restartSupported)return res.status(409).json({error:'Automatic restart is only available in the installed Windows desktop.'});
+    if(updateDownloadBusy||updateRestartBusy||blenderBusy||voiceLabBusy||renderQueue.size>0||updatingReference.size>0||activeMutations>0||activeAudio>0)return res.status(409).json({error:'Finish your current render, save or download before restarting.'});
+    if(!pendingVersion(ROOT_DIR))return res.status(409).json({error:'No verified update is ready.'});
+    updateRestartBusy=true;
+    try{
+      await prepareRestart(ROOT_DIR);
+      // The confirmed restart must survive a renderer closing before the response flushes.
+      // The detached helper is ready and waits for both owned processes; never rely on HTTP finish.
+      setTimeout(()=>process.exit(0),750);
+      res.json({restarting:true});
+    }catch(e){updateRestartBusy=false;res.status(500).json({error:e instanceof Error?e.message:'Restart failed. Reopen Studio manually.'});}
+  });
   app.get('/api/projects', async (_req, res) => {
     try {
       const projects = await listProjects();

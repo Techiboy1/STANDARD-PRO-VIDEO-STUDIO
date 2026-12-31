@@ -20,6 +20,7 @@ export default function App(){
  const [history,setHistory]=useState(initialHistory);
  const {module:activeModule,tab:activeTab,slug:activeSlug}=history.entries[history.index];
  const [navState,setNavState]=useState({busy:false,dirty:false});
+ const [updateBusy,setUpdateBusy]=useState(false);
  const [deleting,setDeleting]=useState(false); const [savingDraft,setSavingDraft]=useState(false);
  const onNavigationState=useCallback((busy:boolean,dirty:boolean)=>setNavState({busy,dirty}),[]);
 
@@ -32,7 +33,7 @@ export default function App(){
  const sequence=useRef(0);
  const refresh=useCallback(async()=>{try{const r=await fetch('/api/projects');const d=await r.json();if(!r.ok)throw new Error(d.error);setProjects(d.projects??[]);setListError('');}catch(e){setListError(e instanceof Error?e.message:'Unable to load projects');}},[]);
  useEffect(()=>{void refresh();},[refresh]);
- const locked=navState.busy||renderOpen||deleting||savingDraft;
+ const locked=navState.busy||renderOpen||deleting||savingDraft||updateBusy;
  const canNavigate=()=>!locked&&(!navState.dirty||window.confirm('Unsaved code changes will be lost. Leave this screen?'));
  const navigate=(screen:Screen)=>{if(canNavigate())setHistory(h=>goTo(h,screen));};
  const selectModule=(module:StudioModule)=>{navigate({module,tab:module==='updates'?'updates':'projects',slug:''});if(module!=='updates')void refresh();};
@@ -94,7 +95,7 @@ export default function App(){
   {activeTab==='preview'&&<PreviewStage key={activeSlug} project={compiled} projects={projects} activeSlug={activeSlug}
     loading={loadingProject} error={projectError} latestOutput={active?.latestOutput} onDownload={()=>selectModule('recent')}
     onSelectProject={slug=>open(slug,'preview')} onOpenCode={()=>open(activeSlug,'code')} onOpenRender={()=>{if(!locked)setRenderOpen(true);}} onSaveDraft={()=>void saveAsDraft()} savingDraft={savingDraft}/>}
-  {activeTab==='updates'&&<UpdatesView updates={updates}/>}
+  {activeTab==='updates'&&<UpdatesView updates={updates} onBusy={setUpdateBusy}/>}
   <footer className="h-8 shrink-0 border-t border-[#333A42] bg-[#171A1E] flex items-center justify-center text-[11px] tracking-wide text-[#AAB5BF]">
    Registered Trade Mark · Standard Pro © 2026 · All rights reserved.
   </footer>
