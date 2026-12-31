@@ -1,14 +1,14 @@
 # Standard Pro Video Studio
 ![Studio mark](public/studio-mark.svg)
 
-Version 1.0.12 (signed update-flow maintenance release). A local-first Windows, code-driven video creation workspace. Paste authored video code, preview it in the editor, and export MP4 locally.
+Version 1.0.13 (Windows restart reliability maintenance). A local-first Windows, code-driven video creation workspace. Paste authored video code, preview it in the editor, and export MP4 locally.
 
 ## Features
 - Native 2D and depth-rendered stylized 3D, timed character motion, camera, lighting, motion graphics, timeline and transitions.
 - Optional offline Blender Cycles short shots, named professional character rigs and two-character scenes, and disk-backed cinematic shot preparation. Up to 48 short non-overlapping shots per plan; memory and disk limits apply.
 - Six supported local English/Urdu male/female neural voices with measured dialogue timing, separate audio, subtitles and original procedural sound effects; voice models/engine are separate local packs.
 - Code-driven Full HD / native 4K MP4, reference gallery, drafts and completed projects.
-- Red update badge for newer official GitHub releases. Editing and rendering are offline; release checks require internet. Installed Studio can download signed core updates with visible download progress and Install & Restart; the full Windows x64 setup contains the verified offline packs. This maintenance release clarifies the installed and downloaded versions.
+- Red update badge for newer official GitHub releases. Editing and rendering are offline; release checks require internet. Installed Studio can download signed core updates with visible download progress and Install & Restart; the full Windows x64 setup contains the verified offline packs. This maintenance release fixes Windows cleanup of already-exited desktop processes.
 
 ## Run from source
 Requires modern Node.js, npm, FFmpeg and FFprobe. For offline speech and optional Blender shots install separately obtained compatible local engine packs. The public repository excludes proprietary owner signing material, activation state, runtime binaries/model checkpoints, personal projects, outputs and private QA files. The desktop verifies signed machine-bound licenses with a public verification key. No private signing key or owner license generator is included.
@@ -19,7 +19,7 @@ npm run build
 npm start
 ```
 
-Open http://127.0.0.1:3000 and activate with an authorized license. The app runs on loopback only. For a fresh installation download the newest complete Windows x64 setup from official GitHub releases (v1.0.11 or newer), then check for signed updates inside Studio. Existing v1.0.11 installations use Download Update > Install & Restart. Versions 1.0.9 and 1.0.10 require one final tray exit/reopen. Unchanged component sources are linked from their v1.0.9 release.
+Open http://127.0.0.1:3000 and activate with an authorized license. The app runs on loopback only. For a fresh installation download the newest complete Windows x64 setup from official GitHub releases (v1.0.11 or newer), then check for signed updates inside Studio. Existing v1.0.11 and later installations use Download Update > Install & Restart. If an earlier v1.0.11 or v1.0.12 updater closes but does not reopen, simply open the desktop shortcut once to apply the verified pending update. Versions 1.0.9 and 1.0.10 require one final tray exit/reopen. Unchanged component sources are linked from their v1.0.9 release.
 
 ## Browser preview demo
 ```powershell

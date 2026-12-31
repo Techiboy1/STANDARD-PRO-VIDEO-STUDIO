@@ -1,5 +1,8 @@
 # Release Notes
 
+## Version 1.0.13 - 1 January 2027 (Windows restart reliability)
+- Fixed Windows PowerShell returning an erroneous failure for already-exited Electron processes, and handled process-exit races without stopping unrelated processes. Signed update, rollback and runtime-pack protections remain unchanged. If updating from v1.0.11 or v1.0.12 and Studio closes without reopening, open its desktop shortcut once; the staged signed update remains safe.
+
 ## Version 1.0.12 - 1 January 2027 (live update workflow maintenance)
 - Distinguishes the running installed version from the downloaded or available release; removes duplicate status text and formats release notes safely for readability. The signed Download Update > Install & Restart workflow remains unchanged. All existing projects, runtime packs, voices, rigs and licenses remain intact. New full setups include the same verified runtime packs.
 

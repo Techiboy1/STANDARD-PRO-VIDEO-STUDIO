@@ -72,11 +72,32 @@ function desktopProcessSnapshot(root:string):DesktopProcess[]{
  * its five-second wait can leave Electron background processes behind.
  * Snapshot only this installed binary before shutdown, then match BOTH path
  * and creation time so unrelated programs or reused process IDs are untouched. */
-function closeOldDesktop(root:string,old:DesktopProcess[]){
+export function closeDesktopSnapshot(executable:string,old:DesktopProcess[]){
  if(!old.length)return;
- const script="$ErrorActionPreference='Stop'; $old=ConvertFrom-Json $env:STUDIO_OLD_PROCESSES; foreach($item in $old){$p=Get-Process -Id $item.pid -ErrorAction SilentlyContinue; if($p -and $p.Path -eq $env:STUDIO_OLD_ELECTRON -and $p.StartTime.ToFileTimeUtc().ToString() -eq $item.started){Stop-Process -Id $p.Id -ErrorAction Stop; $p.WaitForExit(4000)|Out-Null}}";
- execFileSync(powershell(),['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,timeout:15000,env:{...process.env,STUDIO_OLD_ELECTRON:path.join(root,'runtime','electron','electron.exe'),STUDIO_OLD_PROCESSES:JSON.stringify(old)}});
+ // Get-Process -ErrorAction SilentlyContinue can still set the process exit
+ // status to 1 on Windows PowerShell even when the old PID has already exited.
+ // Explicitly return success after inspecting every exact path/time identity.
+ // If a process exits between inspection and termination, recheck identity;
+ // never treat a PID reused by another process as a cleanup target.
+ const script=`$ErrorActionPreference='Stop';
+ function Match-Old($item) {
+   $p=Get-Process -Id $item.pid -ErrorAction SilentlyContinue;
+   if(!$p){return $null};
+   try { if(!$p.HasExited -and $p.Path -eq $env:STUDIO_OLD_ELECTRON -and $p.StartTime.ToFileTimeUtc().ToString() -eq $item.started){return $p} }
+   catch { if($p.HasExited){return $null}; throw };
+   return $null
+ };
+ $old=ConvertFrom-Json $env:STUDIO_OLD_PROCESSES;
+ foreach($item in $old){
+   $p=Match-Old $item;if(!$p){continue};
+   try { Stop-Process -InputObject $p -ErrorAction Stop; if(!$p.WaitForExit(4000)){throw 'Old Studio desktop did not exit.'} }
+   catch { if(Match-Old $item){throw}; continue };
+   if(Match-Old $item){throw 'Old Studio desktop still running.'}
+ };
+ exit 0`;
+ execFileSync(powershell(),['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,timeout:20000,env:{...process.env,STUDIO_OLD_ELECTRON:executable,STUDIO_OLD_PROCESSES:JSON.stringify(old)}});
 }
+function closeOldDesktop(root:string,old:DesktopProcess[]){closeDesktopSnapshot(path.join(root,'runtime','electron','electron.exe'),old);}
 function alive(pid:number){try{process.kill(pid,0);return true;}catch(e:any){if(e?.code==='ESRCH')return false;throw e;}}
 async function main(){
  const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
