@@ -32,3 +32,5 @@ export * from './story-stage';
 export * from './depth3d';
 
 export * from './detailed-set3d';
+
+export * from './camera-director';

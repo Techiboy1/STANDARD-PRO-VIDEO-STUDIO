@@ -85,3 +85,11 @@ test('custom expression bindings use only existing morphs and safe internal skil
  assert.throws(()=>shot.validateBlenderShot({...base,scene:{...scene,expressionRig:[{objectId:'face',morph:'blink',channel:'untrusted',weight:1}]}}));
  assert.throws(()=>shot.validateBlenderShot({...base,scene:{...scene,expressionRig:[{objectId:'face',morph:'missing',channel:'blink',weight:1}]}}));
 });
+
+test('Blender preset, library and professional cast accept bounded sweep, crane and pullback motions',()=>{
+ for(const preset of [shot.BLENDER_SHOT_PRESETS.robot,shot.BLENDER_SHOT_PRESETS.character,shot.BLENDER_SHOT_PRESETS.cast]){
+  for(const motion of ['sweep','crane','pullback'])assert.equal(shot.validateBlenderShot({...preset,mode:'clip',motion}).motion,motion);
+  assert.throws(()=>shot.validateBlenderShot({...preset,motion:'arbitrary-script'}));
+ }
+ assert.throws(()=>shot.validateBlenderShot({...shot.BLENDER_SHOT_PRESETS.custom,motion:'crane'}),/camera keys/i);
+});

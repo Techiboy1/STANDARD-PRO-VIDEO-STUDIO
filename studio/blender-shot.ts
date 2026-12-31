@@ -9,7 +9,7 @@ export const BLENDER_RESOLUTIONS=['360p','480p','720p','1080p','4k'] as const;
 export const BLENDER_FRAMINGS=['wide','medium','close','detail'] as const;
 export const BLENDER_ACTIONS=['idle','react','wave','walk','talk','flow'] as const;
 export const BLENDER_EMOTIONS=['neutral','happy','sad','angry','surprised','curious'] as const;
-export const BLENDER_MOTIONS=['orbit','turntable','static','dolly','truck'] as const;
+export const BLENDER_MOTIONS=['orbit','turntable','static','dolly','truck','sweep','crane','pullback'] as const;
 export const BLENDER_ASPECTS=['16:9','9:16','1:1'] as const;
 type Shape=typeof BLENDER_SHAPES[number]; type Resolution=typeof BLENDER_RESOLUTIONS[number];
 export type BlenderShot={mode:'still'|'clip';shape:Shape;resolution:Resolution;color:string;background:string;material:'matte'|'metal'|'gloss';lighting:'studio'|'warm'|'cool';motion:typeof BLENDER_MOTIONS[number];seconds:1|2|4;fps:24|30;quality:'draft'|'balanced'|'high';aspectRatio?:typeof BLENDER_ASPECTS[number];framing?:typeof BLENDER_FRAMINGS[number];action?:typeof BLENDER_ACTIONS[number];emotion?:typeof BLENDER_EMOTIONS[number];depthOfField?:boolean;speech?:SubtitleCue;scene?:BlenderSceneSpec;cast?:CinematicCastActor[];focus?:string;libraryRig?:'rain'|'forest-bird';libraryCast?:ProfessionalCastActor[];dialogues?:SubtitleCue[]};
@@ -74,7 +74,7 @@ export function validateBlenderShot(raw:unknown):BlenderShot{
   }
  }else if(r.libraryCast!==undefined||r.dialogues!==undefined)throw Error('Professional cast and multi-speaker dialogue require library-cast shape.');
  if(r.shape==='character'){one('libraryRig',['rain','forest-bird']);if(r.motion==='turntable')throw Error('Library rig uses a fixed character. Choose orbit, dolly, truck or static.');}else if(r.libraryRig!==undefined)throw Error('Library rig requires the character shape.');
- if(r.shape==='scene')r.scene=validateBlenderScene(r.scene,r.seconds as number);else if(r.scene!==undefined)throw Error('Custom scene data requires shape scene.');
+ if(r.shape==='scene'){if(['sweep','crane','pullback'].includes(r.motion as string))throw Error('Custom scenes use authored camera keys instead of these camera presets.');r.scene=validateBlenderScene(r.scene,r.seconds as number);}else if(r.scene!==undefined)throw Error('Custom scene data requires shape scene.');
  if(r.cast!==undefined){if(r.shape!=='bird')throw Error('Cast is only supported by original articulated bird scenes.');r.cast=validateCinematicCast(r.cast,r.seconds as number);const cast=r.cast as CinematicCastActor[];if(r.focus!==undefined&&!cast.some(a=>a.id===r.focus))throw Error('Camera focus must name a cast actor.');if(r.motion==='turntable')throw Error('Cast shots do not rotate the entire set. Use orbit or dolly.');const speakers=cast.filter(a=>a.action==='talk');if(r.action==='talk'){if(speakers.length!==1||!r.speech||speakers[0].id!==(r.speech as SubtitleCue).speaker)throw Error('Talking cast requires exactly one matching named speaker.');}else if(speakers.length)throw Error('Use shot action talk for a speaking cast actor.');}else if(r.focus!==undefined&&r.shape!=='library-cast')throw Error('Camera focus requires a cast.');
  if(r.action==='talk'){
   if(r.mode!=='clip'||!['bird','scene','character'].includes(r.shape as string)||!r.speech||typeof r.speech!=='object'||Array.isArray(r.speech))throw Error('Talking clips require one timed local dialogue cue.');

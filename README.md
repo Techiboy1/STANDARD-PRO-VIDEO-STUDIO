@@ -1,14 +1,14 @@
 # Standard Pro Video Studio
 ![Studio mark](public/studio-mark.svg)
 
-Version 1.0.13 (Windows restart reliability maintenance). A local-first Windows, code-driven video creation workspace. Paste authored video code, preview it in the editor, and export MP4 locally.
+Version 1.0.14 (cinematic moving cameras). A local-first Windows, code-driven video creation workspace. Paste authored video code, preview it in the editor, and export MP4 locally.
 
 ## Features
 - Native 2D and depth-rendered stylized 3D, timed character motion, camera, lighting, motion graphics, timeline and transitions.
 - Optional offline Blender Cycles short shots, named professional character rigs and two-character scenes, and disk-backed cinematic shot preparation. Up to 48 short non-overlapping shots per plan; memory and disk limits apply.
 - Six supported local English/Urdu male/female neural voices with measured dialogue timing, separate audio, subtitles and original procedural sound effects; voice models/engine are separate local packs.
 - Code-driven Full HD / native 4K MP4, reference gallery, drafts and completed projects.
-- Red update badge for newer official GitHub releases. Editing and rendering are offline; release checks require internet. Installed Studio can download signed core updates with visible download progress and Install & Restart; the full Windows x64 setup contains the verified offline packs. This maintenance release fixes Windows cleanup of already-exited desktop processes.
+- Red update badge for newer official GitHub releases. Editing and rendering are offline; release checks require internet. Installed Studio can download signed core updates with visible download progress and Install & Restart; the full Windows x64 setup contains the verified offline packs. This release adds native cinematic camera direction and optional Blender camera motion, retaining the corrected restart workflow.
 
 ## Run from source
 Requires modern Node.js, npm, FFmpeg and FFprobe. For offline speech and optional Blender shots install separately obtained compatible local engine packs. The public repository excludes proprietary owner signing material, activation state, runtime binaries/model checkpoints, personal projects, outputs and private QA files. The desktop verifies signed machine-bound licenses with a public verification key. No private signing key or owner license generator is included.
@@ -19,7 +19,7 @@ npm run build
 npm start
 ```
 
-Open http://127.0.0.1:3000 and activate with an authorized license. The app runs on loopback only. For a fresh installation download the newest complete Windows x64 setup from official GitHub releases (v1.0.11 or newer), then check for signed updates inside Studio. Existing v1.0.11 and later installations use Download Update > Install & Restart. If an earlier v1.0.11 or v1.0.12 updater closes but does not reopen, simply open the desktop shortcut once to apply the verified pending update. Versions 1.0.9 and 1.0.10 require one final tray exit/reopen. Unchanged component sources are linked from their v1.0.9 release.
+Open http://127.0.0.1:3000 and activate with an authorized license. The app runs on loopback only. For a fresh installation download the newest complete Windows x64 setup from official GitHub releases (v1.0.14), then check for signed updates inside Studio. Existing v1.0.11 and later installations use Download Update > Install & Restart. If an earlier v1.0.11 or v1.0.12 updater closes but does not reopen, simply open the desktop shortcut once to apply the verified pending update. Versions 1.0.9 and 1.0.10 require one final tray exit/reopen. Unchanged component sources are linked from their v1.0.9 release.
 
 ## Browser preview demo
 ```powershell
@@ -50,3 +50,12 @@ Run the current regression suite before release; the release notes record verifi
 Never expose the listener to LAN/WAN or run as administrator. Preview is protected; native TypeScript code can execute with the Windows user's privileges. Review it before allowing native export. Only use authorized media and voices. The public source is not a grant of rights to Standard Pro branding or separately licensed assets. Keep third-party attribution and source obligations when redistributing any runtime.
 
 © 2026 Standard Pro.
+
+
+## Cinematic moving cameras (v1.0.14 camera quality upgrade)
+1. Open **New Projects > Give this text to your coder**. Tell your coder the story and say: use moving native 3D cameras that follow the character, with close-ups, wide shots, side tracking, and front/back views.
+2. Your coder writes one complete TypeScript file. In **Video Code**, use **Open Code File**, then **Save & Make Video**. Review each shot; the camera movement is part of the code, not a separate button.
+3. The coder can add director:{duration:4,motion:'dolly-in',focus:'Ali',framing:'medium',azimuth:12,intensity:1} to drawStoryStage3D. Pick one: static (locked relative to subject), dolly-in, dolly-out, orbit, truck, crane, follow, handheld, sweep. Azimuth 0 is front, 180 is behind. A shorter authored shot moves faster. Wide fits the group; medium/close crop one named actor.
+4. For precise camera paths use cinematicRailAt(time, keys), passing its returned camera through camera3D. Do not use director and camera3D together. Existing projects keep their previous camera behavior. This is real perspective camera movement. The city and room director keeps rear shots on the actor side of the fixed backdrop, automatically widening the lens, or reports an impossible shot. Other obstacle placement and character acting still need authored code.
+5. Watch the Preview, then choose **Export MP4**. Use short test shots before 4K on 8 GB RAM. All new camera math runs locally without a new dependency. Native rendering remains stylized; Blender remains optional.
+**Optional Blender camera upgrade:** Video Code > Blender 3D > Output Clip > Motion. Choose sweep (fast arc around the subject), crane (rise), or pullback (move away). Then Render Blender Shot or Render & Add to Video. Custom scenes use their own camera keys. Start with 360p Draft on 8 GB RAM. Existing presets and previously rendered clips remain unchanged.

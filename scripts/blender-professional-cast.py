@@ -254,9 +254,12 @@ for i in range(count):
     angle=-math.pi/2+.08;phase=smooth(u)
     if spec['motion']=='orbit':angle+=(phase-.5)*.35
     if spec['motion']=='dolly':dist*=1-.10*phase
+    if spec['motion']=='sweep' and count>1:angle+=(phase-.5)*1.70
+    if spec['motion']=='pullback' and count>1:dist*=.88+.28*phase
+    crane=maxheight*.85*phase if spec['motion']=='crane' and count>1 else 0
     truck=(phase-.5)*maxheight*.3 if spec['motion']=='truck' else 0
     camera_data.lens={'wide':39,'medium':45,'close':52,'detail':58}[framing]
-    camera.location=center+Vector((dist*math.cos(angle)+truck,dist*math.sin(angle),maxheight*.26));point(camera,center);camera_data.dof.focus_distance=(camera.location-center).length
+    camera.location=center+Vector((dist*math.cos(angle)+truck,dist*math.sin(angle),maxheight*.26+crane));point(camera,center);camera_data.dof.focus_distance=(camera.location-center).length
     for light,offset in lights:light.location=center+offset;point(light,center)
     scene.render.filepath=os.path.join(out,'frame_%05d.png'%(i+1));bpy.ops.render.render(write_still=True)
 # Diagnostics for our isolated fixture: contact targets and actual rig wrist coordinates.

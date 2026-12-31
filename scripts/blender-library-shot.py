@@ -129,9 +129,12 @@ for i in range(count):
     angle=-math.pi/2+.23;phase=ease(u)
     if spec['motion']=='orbit':angle+=(phase-.5)*.58
     if spec['motion']=='dolly':dist*=1-.13*phase
+    if spec['motion']=='sweep' and count>1:angle+=(phase-.5)*1.70
+    if spec['motion']=='pullback' and count>1:dist*=.88+.28*phase
+    crane=height*.85*phase if spec['motion']=='crane' and count>1 else 0
     truck=(phase-.5)*height*.25 if spec['motion']=='truck' else 0
     target=(0,-distance,target_z)
-    camera.location=(dist*math.cos(angle)+truck,-distance+dist*math.sin(angle),target_z+height*(.22 if framing in ('wide','medium') else .08));point(camera,target)
+    camera.location=(dist*math.cos(angle)+truck,-distance+dist*math.sin(angle),target_z+height*(.22 if framing in ('wide','medium') else .08)+crane);point(camera,target)
     camera_data.dof.focus_distance=(camera.location-Vector(target)).length
     for light in (key,fill,rim):light.location.y=light['base_y']-distance;point(light,(0,-distance,height*.68))
     scene.render.filepath=os.path.join(out,'frame_%05d.png'%(i+1));bpy.ops.render.render(write_still=True)

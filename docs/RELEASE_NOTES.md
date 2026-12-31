@@ -1,5 +1,10 @@
 # Release Notes
 
+## Version 1.0.14 - 1 January 2027 (cinematic moving cameras)
+- Native 3D actor/group tracking, perspective dolly, orbit, truck, crane, follow, handheld and fast sweep; continuous camera rails and guarded rear views in built-in city/room scenes. Existing authored cameras are unchanged.
+- Optional Blender sweep, crane and pullback for preset, library and professional cast shots. Updated English User Guide and coder-copy instructions. No additional runtime dependencies or paid services. Native output remains stylized; complex CPU Blender renders may be slow on 8 GB RAM.
+- Real native MP4 with dialogue and four moving shots, plus three actual Blender 24 FPS camera clips were verified in workspace QA. Existing offline packs, projects, activation and signed updater are retained.
+
 ## Version 1.0.13 - 1 January 2027 (Windows restart reliability)
 - Fixed Windows PowerShell returning an erroneous failure for already-exited Electron processes, and handled process-exit races without stopping unrelated processes. Signed update, rollback and runtime-pack protections remain unchanged. If updating from v1.0.11 or v1.0.12 and Studio closes without reopening, open its desktop shortcut once; the staged signed update remains safe.
 

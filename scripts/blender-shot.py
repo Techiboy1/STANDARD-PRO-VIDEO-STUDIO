@@ -476,6 +476,9 @@ for i in range(count):
     angle=-math.pi/2+(.05 if bird or technical else .35)
     if motion=='orbit' and count>1:angle+=(smooth*math.tau if not (bird or technical) else (smooth-.5)*.60)
     if motion=='dolly' and count>1:distance*=1-.18*smooth
+    if motion=='sweep' and count>1:angle+=(smooth-.5)*1.70
+    if motion=='pullback' and count>1:distance*=.88+.28*smooth
+    crane=1.75*smooth if motion=='crane' and count>1 else 0
     truck=(smooth-.5)*.80 if motion=='truck' and count>1 else 0
     target=(root.location.x if bird else 0,0,target_z)
     if cast_models:
@@ -484,7 +487,7 @@ for i in range(count):
         target=(sum(a.location.x for a in chosen)/len(chosen),sum(a.location.y for a in chosen)/len(chosen),sum(a.location.z+(1.85 if focused else 1.28)*a.scale.z for a in chosen)/len(chosen))
         if not focused:distance=max(distance, max(a.location.x for a in chosen)-min(a.location.x for a in chosen)+5.0)
         target_z=target[2]
-    camera.location=(target[0]+distance*math.cos(angle)+truck,target[1]+distance*math.sin(angle),target_z+(1.6 if framing in ('wide','medium') else .30))
+    camera.location=(target[0]+distance*math.cos(angle)+truck,target[1]+distance*math.sin(angle),target_z+(1.6 if framing in ('wide','medium') else .30)+crane)
     if spec['shape']=='scene':
         keys=spec['scene']['camera'];first=keys[0]
         camera.location=interpolate(keys,'position',t,first['position']);target=interpolate(keys,'target',t,first['target']);camera_data.lens=interpolate(keys,'lens',t,first['lens'])
