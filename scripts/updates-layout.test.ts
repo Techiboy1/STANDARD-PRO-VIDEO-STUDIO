@@ -19,3 +19,10 @@ test('verified pending release offers direct install and restart, never manual t
  const html=renderToStaticMarkup(React.createElement(UpdatesView,{updates:{info,busy:false,error:'',check:()=>{}}}));
  assert(html.includes('Install &amp; Restart'));assert(!html.includes('exit Studio from the tray'));
 });
+
+
+test('current installed version remains distinct from pending release and raw Markdown is not displayed',()=>{
+ const info={currentVersion:'1.0.11',latestVersion:'1.0.12',available:true,status:'Update available',installerUpdates:true,downloadable:true,pendingVersion:'1.0.12',restartSupported:true,notes:'## Update details\n- Safe notes'};
+ const html=renderToStaticMarkup(React.createElement(UpdatesView,{updates:{info,busy:false,error:'',check:()=>{}}}));
+ assert(html.includes('Current version: 1.0.11'));assert(html.includes('Latest release: 1.0.12'));assert(html.includes('Current version stays 1.0.11 until Studio restarts')); assert(html.includes('Update details')&&!html.includes('## Update details'));assert(html.includes('Install &amp; Restart'));
+});

@@ -1,5 +1,8 @@
 # Release Notes
 
+## Version 1.0.12 - 1 January 2027 (live update workflow maintenance)
+- Distinguishes the running installed version from the downloaded or available release; removes duplicate status text and formats release notes safely for readability. The signed Download Update > Install & Restart workflow remains unchanged. All existing projects, runtime packs, voices, rigs and licenses remain intact. New full setups include the same verified runtime packs.
+
 ## Version 1.0.11 - 31 December 2026 (Pharmacy-style update flow)
 - Visible download byte progress, verified-ready state and direct Install & Restart control on installed Windows desktop; the immutable launcher verifies and applies the signed core. Versions 1.0.9 and 1.0.10 need a final tray exit and reopen to receive this update; later updates use the new button. Existing projects, licenses, runtime and packs remain unchanged.
 
