@@ -20,3 +20,11 @@ test('serial queue runs one job at a time and never starts an already cancelled 
 test('high quality uses bounded supersampling while native 4K avoids unsafe huge intermediates',()=>{
  assert.equal(typeof (settings as any).renderSamplingScale,'function');assert.equal((settings as any).renderSamplingScale(1920,1080,'high'),1.5);assert.equal((settings as any).renderSamplingScale(3840,2160,'high'),1);assert.equal((settings as any).renderSamplingScale(1920,1080,'balanced'),1);
 });
+test('Blender high quality retains more rendered detail in its encoded clips',()=>{
+ const high=(settings as any).blenderEncodingArgs?.('high');
+ const draft=(settings as any).blenderEncodingArgs?.('draft');
+ assert(high&&draft,'Blender encoder must honor shot quality');
+ assert.equal(high[high.indexOf('-crf')+1],'16');
+ assert.equal(draft[draft.indexOf('-crf')+1],'23');
+ assert.equal(high[high.indexOf('-threads')+1],'2');
+});

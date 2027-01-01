@@ -1,7 +1,7 @@
 # Standard Pro Video Studio
 ![Studio mark](public/studio-mark.svg)
 
-Version 1.0.14 (cinematic moving cameras). A local-first Windows, code-driven video creation workspace. Paste authored video code, preview it in the editor, and export MP4 locally.
+Version 1.0.15 (cinematic optical quality). A local-first Windows, code-driven video creation workspace. Paste authored video code, preview it in the editor, and export MP4 locally.
 
 ## Features
 - Native 2D and depth-rendered stylized 3D, timed character motion, camera, lighting, motion graphics, timeline and transitions.
@@ -19,7 +19,7 @@ npm run build
 npm start
 ```
 
-Open http://127.0.0.1:3000 and activate with an authorized license. The app runs on loopback only. For a fresh installation download the newest complete Windows x64 setup from official GitHub releases (v1.0.14), then check for signed updates inside Studio. Existing v1.0.11 and later installations use Download Update > Install & Restart. If an earlier v1.0.11 or v1.0.12 updater closes but does not reopen, simply open the desktop shortcut once to apply the verified pending update. Versions 1.0.9 and 1.0.10 require one final tray exit/reopen. Unchanged component sources are linked from their v1.0.9 release.
+Open http://127.0.0.1:3000 and activate with an authorized license. The app runs on loopback only. For a fresh installation download the newest complete Windows x64 setup from official GitHub releases (v1.0.15), then check for signed updates inside Studio. Existing v1.0.11 and later installations use Download Update > Install & Restart. If an earlier v1.0.11 or v1.0.12 updater closes but does not reopen, simply open the desktop shortcut once to apply the verified pending update. Versions 1.0.9 and 1.0.10 require one final tray exit/reopen. Unchanged component sources are linked from their v1.0.9 release.
 
 ## Browser preview demo
 ```powershell
@@ -59,3 +59,10 @@ Never expose the listener to LAN/WAN or run as administrator. Preview is protect
 4. For precise camera paths use cinematicRailAt(time, keys), passing its returned camera through camera3D. Do not use director and camera3D together. Existing projects keep their previous camera behavior. This is real perspective camera movement. The city and room director keeps rear shots on the actor side of the fixed backdrop, automatically widening the lens, or reports an impossible shot. Other obstacle placement and character acting still need authored code.
 5. Watch the Preview, then choose **Export MP4**. Use short test shots before 4K on 8 GB RAM. All new camera math runs locally without a new dependency. Native rendering remains stylized; Blender remains optional.
 **Optional Blender camera upgrade:** Video Code > Blender 3D > Output Clip > Motion. Choose sweep (fast arc around the subject), crane (rise), or pullback (move away). Then Render Blender Shot or Render & Add to Video. Custom scenes use their own camera keys. Start with 360p Draft on 8 GB RAM. Existing presets and previously rendered clips remain unchanged.
+
+## Cinematic optical quality (v1.0.15)
+- Native 3D close-up director shots automatically focus on the visible subject at the center of the frame. A bounded, depth-aware smooth lens blur softens distant scenery while preserving focal detail and opaque edges.
+- In the same one-file scene code, use `drawStoryStage3D(ctx,width,height,{place:'city',time:sceneTime,actors,director:{duration:4,motion:'dolly-in',focus:'Pico',framing:'close'},lens:{strength:.8,maxBlur:5}})`. Use `lens:false` to disable automatic close-up focus for faster previews or previous styling. With explicit camera use `lens:{focusDistance:4,strength:.8,maxBlur:5}` to lock focus to the chosen camera-space distance. Valid strength 0–1, maxBlur integer 0–12 physical pixels. Auto-focus uses visible center depth; author a fixed distance if an intervening object crosses the frame.
+- Custom opaque 3D uses `drawDepthScene3D(...,{camera,lens:{focusDistance:4,strength:.8,maxBlur:5}})`. This screen-space lens does not blur an external 2D sky/plate or implement glass, motion blur, or ray tracing. Native PBR materials now respond to secondary fill and rim light in both native renderers.
+- Optional Blender: choose Draft for testing (4 samples), Balanced for more detail (up to 20), High for the cleanest result (up to 64 adaptive Cycles samples, AgX color management and lower-compression H.264). All modes remain CPU-only with two threads and denoising. High may be considerably slower on 8 GB; no paid service or GPU/cloud dependency.
+- Continue using existing Studio code, project and MP4 export workflow. Existing packed clips remain intact, and newly generated shots invalidate stale quality caches. These improvements do not create photorealistic human faces or AI-generated actor motion.

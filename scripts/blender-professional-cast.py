@@ -194,7 +194,16 @@ if bpy.data.texts:raise RuntimeError('Verified professional cast must not contai
 expected={os.path.normcase(os.path.realpath(p)) for p in rig_sources.values()}
 if any(os.path.normcase(os.path.realpath(bpy.path.abspath(l.filepath))) not in expected for l in bpy.data.libraries):raise RuntimeError('Unexpected external dependency')
 if len({a.rig.as_pointer() for a in actor_map.values()})!=len(actor_map):raise RuntimeError('Cast armatures were not independent')
-scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples={'draft':4,'balanced':12,'high':32}[spec['quality']];scene.cycles.use_denoising=True;scene.render.threads_mode='FIXED';scene.render.threads=2;scene.render.use_simplify=spec['quality']=='draft'
+scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples={'draft':4,'balanced':20,'high':64}[spec['quality']];scene.cycles.use_denoising=True
+# Stable CPU noise sampling; retain the inexpensive draft preset.
+if spec['quality']!='draft':
+    scene.cycles.use_adaptive_sampling=True
+    scene.cycles.adaptive_min_samples=8 if spec['quality']=='balanced' else 16
+    scene.cycles.adaptive_threshold=.08 if spec['quality']=='balanced' else .035
+    scene.cycles.use_animated_seed=False
+    scene.view_settings.view_transform='AgX'
+
+scene.render.threads_mode='FIXED';scene.render.threads=2;scene.render.use_simplify=spec['quality']=='draft'
 if scene.render.use_simplify:scene.render.simplify_subdivision_render=1
 scene.render.resolution_x,scene.render.resolution_y={'360p':(640,360),'480p':(854,480),'720p':(1280,720),'1080p':(1920,1080),'4k':(3840,2160)}[spec['resolution']]
 if spec.get('aspectRatio')=='9:16':scene.render.resolution_x,scene.render.resolution_y=scene.render.resolution_y,scene.render.resolution_x

@@ -1,3 +1,4 @@
+import {blenderEncodingArgs} from './render-settings';
 import fs from 'node:fs';import {verifiedLibraryRig,libraryRigStatus,creditLibraryFrames} from './character-library';import path from 'node:path';import os from 'node:os';import {spawn} from 'node:child_process';import {ASSETS_DIR,ROOT_DIR,resolveSafePath} from './project-loader';import {localTool} from './local-tools';import {validateBlenderShot,shotDimensions,blenderProgressEstimate,shotDialogueCues} from '../studio/blender-shot';import {assertAtlasBudget} from '../studio/blender-clip';import {projectBlenderPixels,saveBlenderAtlas} from './blender-assets';import {generateSpeech,readSpeechLipSync} from './speech';
 export function blenderExecutable(){const p=resolveSafePath(ROOT_DIR,'engine-packs','blender','blender.exe');return fs.existsSync(p)&&fs.statSync(p).isFile()?p:null;}
 let progress:{stage:string;total:number;started:number;renderStart:number;dir:string;completed:number}|null=null;
@@ -48,7 +49,7 @@ export async function renderBlenderShot(input:unknown,signal:AbortSignal,atlasSl
  return {bytes,type:'image/png',filename:'blender-shot.png',manifest:undefined,dialogue:undefined,contactReport,speechReport};
  }
  const mp4=path.join(work,'shot.mp4');
- await run(localTool('ffmpeg'),['-y','-framerate',String(spec.fps),'-i',path.join(work,'frame_%05d.png'),...(speech?['-i',resolveSafePath(ASSETS_DIR,'audio',speech),'-map','0:v:0','-map','1:a:0','-c:a','aac','-b:a','128k','-t',String(spec.seconds)]:[]),'-c:v','libx264','-threads','2','-preset','fast','-crf','20','-pix_fmt','yuv420p','-movflags','+faststart','-frames:v',String(spec.seconds*spec.fps),mp4],signal,4*60*1000);
+ await run(localTool('ffmpeg'),['-y','-framerate',String(spec.fps),'-i',path.join(work,'frame_%05d.png'),...(speech?['-i',resolveSafePath(ASSETS_DIR,'audio',speech),'-map','0:v:0','-map','1:a:0','-c:a','aac','-b:a','128k','-t',String(spec.seconds)]:[]),...blenderEncodingArgs(spec.quality),'-pix_fmt','yuv420p','-movflags','+faststart','-frames:v',String(spec.seconds*spec.fps),mp4],signal,4*60*1000);
  // Verify exact video and, for talking shots, matching audio streams.
  const {execFileSync}=await import('node:child_process');const json=JSON.parse(execFileSync(localTool('ffprobe'),['-v','error','-show_streams','-of','json',mp4],{windowsHide:true,timeout:20000,encoding:'utf8',maxBuffer:128*1024}));
  const s=json.streams.find((x:any)=>x.codec_type==='video');if(!s||s.width!==w||s.height!==h||s.r_frame_rate!==spec.fps+'/1'||Number(s.nb_frames)!==spec.seconds*spec.fps||s.codec_name!=='h264')throw Error('Blender shot export verification failed.');

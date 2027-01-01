@@ -1,5 +1,11 @@
 # Release Notes
 
+## Version 1.0.15 - 1 January 2027 (cinematic optical quality)
+- Native depth-aware optical defocus with visible-subject autofocus on close director shots; lock focus distance or disable lens blur in authored code. Smooth background softening preserves sharp focal detail and opaque silhouettes. Native PBR materials now respond to fill and rim lights.
+- Optional offline Blender Cycles quality levels use up to 4/20/64 samples, adaptive sampling on Balanced/High, consistent AgX color management and stable noise sampling. High-quality MP4 clips preserve more detail (H.264 CRF 16). Existing CPU thread limit and denoising retained. No cloud GPU, new model or paid service.
+- Actual native 360p/24 FPS moving-camera MP4, Blender draft and high stills and actual draft moving clip verified. Native remains stylized; detailed asset geometry and authored motion remain essential. High Blender renders can be slow on an 8 GB PC.
+- Updated User Guide, coder copy and technical reference. Signed core preserves existing runtimes, rigs, voices, projects and activation. New full Windows x64 offline setup contains the unchanged complete packs.
+
 ## Version 1.0.14 - 1 January 2027 (cinematic moving cameras)
 - Native 3D actor/group tracking, perspective dolly, orbit, truck, crane, follow, handheld and fast sweep; continuous camera rails and guarded rear views in built-in city/room scenes. Existing authored cameras are unchanged.
 - Optional Blender sweep, crane and pullback for preset, library and professional cast shots. Updated English User Guide and coder-copy instructions. No additional runtime dependencies or paid services. Native output remains stylized; complex CPU Blender renders may be slow on 8 GB RAM.

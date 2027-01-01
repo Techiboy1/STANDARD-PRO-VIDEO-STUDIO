@@ -35,3 +35,11 @@ test('canvas renders deterministic lit mesh with change on 3D rotation',()=>{
  assert.deepEqual(render(0.5),render(0.5));
  assert.notDeepEqual(render(0.5),render(1.1));
 });
+
+test('PBR fill and rim lights actually illuminate shadow-facing materials',async()=>{
+ const {shadePbrMaterial}=await import('../studio/mesh3d');
+ const common={color:'#ad8260',normal:[0,0,1] as const,view:[0.93,0,.37] as const,light:[0,0,-1] as const,roughness:.6,metalness:0,environment:0};
+ const channels=(s:string)=>s.slice(4,-1).split(',').map(Number);
+ const dark=channels(shadePbrMaterial(common)),lit=channels(shadePbrMaterial({...common,fill:1,rim:1} as any));
+ assert(lit[0]>dark[0]+15&&lit[1]>dark[1]+10,'fill and rim should lift shadows without changing mesh');
+});

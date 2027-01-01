@@ -1,5 +1,5 @@
 import {detailedStorySet3D} from './detailed-set3d';
-import {drawDepthScene3D} from './depth3d';
+import {drawDepthScene3D,type DepthLensOptions} from './depth3d';
 import {facePerformanceAt} from './creative-performance';
 import { groundedGait, type GroundedGaitOptions } from './character-motion';
 import type {StudioCanvasContext} from './types';
@@ -202,7 +202,7 @@ export function cartoonWorld3D(o:CartoonWorld3DOptions):Object3D[]{
 export interface CinematicCartoon3DOptions {
  world:CartoonWorld3DOptions; camera?:Camera3D; detail?:'simple'|'rich';
  actors?:readonly CartoonActor3DOptions[]; animals?:readonly CartoonAnimal3DOptions[];
- props?:readonly Object3D[]; shadowSubjects?:readonly {position:Vec3;scale:number}[]; day?:'day'|'sunset'|'night'; ambient?:number; backgroundBlur?:number; fog?:number; renderer?:'depth'|'legacy'; shadows?:boolean;
+ props?:readonly Object3D[]; shadowSubjects?:readonly {position:Vec3;scale:number}[]; day?:'day'|'sunset'|'night'; ambient?:number; backgroundBlur?:number; fog?:number; renderer?:'depth'|'legacy'; shadows?:boolean; lens?:DepthLensOptions;
 }
 export function drawCinematicCartoon3D(ctx:StudioCanvasContext,width:number,height:number,o:CinematicCartoon3DOptions):number{
  finite(width,'width',1,7680);finite(height,'height',1,7680);
@@ -217,7 +217,7 @@ export function drawCinematicCartoon3D(ctx:StudioCanvasContext,width:number,heig
   if(o.renderer==='depth'){
    if((o.backgroundBlur??0)>0)throw Error('Depth scene does not support background blur yet; use explicit legacy blur or native depth without blur.');
    const subjects=[...props,...actors.flatMap(cartoonActor3D),...animals.flatMap(cartoonAnimal3D)];
-   const n=drawDepthScene3D(ctx,width,height,[...w,...subjects],{...light,shadows:o.shadows!==false,shadowStrength:.36,shadowResolution:768});
+   const n=drawDepthScene3D(ctx,width,height,[...w,...subjects],{...light,shadows:o.shadows!==false,shadowStrength:.36,shadowResolution:768,lens:o.lens});
    const vin=ctx.createRadialGradient(width/2,height*.47,height*.18,width/2,height*.47,Math.hypot(width,height)*.54);vin.addColorStop(0,'rgba(10,18,25,0)');vin.addColorStop(.76,'rgba(10,18,25,0)');vin.addColorStop(1,'rgba(10,18,25,.19)');ctx.fillStyle=vin;ctx.fillRect(0,0,width,height);return n;
   }
   // Draw large ground surfaces separately to avoid painter ordering a long ground plane over feet.

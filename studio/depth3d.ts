@@ -4,7 +4,9 @@
  * preview and native export. No WebGL, network or external package. */
 import {shadePbrMaterial,type Vec3,type Object3D,type Scene3DOptions} from './mesh3d';
 import type {StudioCanvasContext} from './types';
-export interface DepthSceneOptions extends Scene3DOptions {shadows?:boolean;shadowStrength?:number;shadowResolution?:256|512|768;}
+/** Bounded screen-space optical defocus; focus distance in camera-space world units. */
+export interface DepthLensOptions {focusDistance?:number;strength?:number;maxBlur?:number}
+export interface DepthSceneOptions extends Scene3DOptions {shadows?:boolean;shadowStrength?:number;shadowResolution?:256|512|768;lens?:DepthLensOptions;}
 type V=Vec3;type RGB=readonly[number,number,number];
 const add=(a:V,b:V):V=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a:V,b:V):V=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a:V,s:number):V=>[a[0]*s,a[1]*s,a[2]*s],dot=(a:V,b:V)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a:V,b:V):V=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],clamp=(n:number,a=0,b=1)=>Math.max(a,Math.min(b,n)),len=(v:V)=>Math.hypot(v[0],v[1],v[2]);
 function valid(v:V):V{if(v.length!==3||!v.every(Number.isFinite))throw Error('Invalid depth mesh vector.');return v}
@@ -12,7 +14,7 @@ function unit(v:V):V{const l=len(v);if(l<1e-10||!Number.isFinite(l))throw Error(
 function mix(a:V,b:V,t:number):V{return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]}
 function color(c:string):RGB{const s=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c);if(!s)throw Error('Depth materials require hex colors.');const n=parseInt(s[1].length===3?s[1].split('').map(x=>x+x).join(''):s[1],16);return [n>>16,n>>8&255,n&255]}
 function param(n:number|undefined,d:number,a=0,b=1){const v=n??d;if(!Number.isFinite(v)||v<a||v>b)throw Error('Invalid depth renderer material/light parameter.');return v}
-type Surface={width:number;height:number;canvas:any;ctx:any;image:{data:Uint8ClampedArray};z:Float32Array;shadow:Float32Array;shadowRes:number};
+type Surface={width:number;height:number;canvas:any;ctx:any;image:{data:Uint8ClampedArray};z:Float32Array;shadow:Float32Array;shadowRes:number;lensScratch?:Uint8ClampedArray};
 const surfaces=new WeakMap<object,Surface>();
 function surface(ctx:StudioCanvasContext,w:number,h:number,sh:number):Surface{
  const current=surfaces.get(ctx as object);if(current&&current.width===w&&current.height===h&&current.shadowRes===sh)return current;
@@ -57,11 +59,50 @@ function shadowMap(tris:Triangle[],l:V,s:Surface,enabled:boolean){
  return {lookup,depth,sh,bias:Math.max(.012,span/sh*.85)};
 }
 function nearClip(v:Vertex[],near:number):Vertex[]{const out:Vertex[]=[];for(let i=0;i<v.length;i++){const a=v[i],b=v[(i+1)%v.length],ai=a.z>=near,bi=b.z>=near;if(ai)out.push(a);if(ai!==bi){const t=(near-a.z)/(b.z-a.z),lerp=(x:number,y:number)=>x+(y-x)*t;out.push({x:lerp(a.x,b.x),y:lerp(a.y,b.y),z:near,rgb:mix(a.rgb,b.rgb,t),sx:lerp(a.sx,b.sx),sy:lerp(a.sy,b.sy),sz:lerp(a.sz,b.sz)})}}return out}
+// Sample only the same depth layer, so a sharp foreground silhouette cannot
+// smear into distant scenery. Preserve coverage and use one reusable scratch
+// buffer (4 bytes per pixel). This is optical-style defocus, not ray tracing.
+function applyDepthLens(s:Surface,focus:number|undefined,fallback:number,strength:number,maxBlur:number){
+ if(strength===0||maxBlur===0)return;
+ const {width:w,height:h,z,image}=s,rgba=image.data;
+ if(focus===undefined){
+  // Focus on the visible surface at the optical axis rather than the
+  // internal center of a model, which would leave eyes and lips blurred.
+  const depths:number[]=[];const cx=Math.floor(w/2),cy=Math.floor(h/2);
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+   const x=cx+dx,y=cy+dy;if(x<0||x>=w||y<0||y>=h)continue;
+   const d=z[y*w+x];if(Number.isFinite(d))depths.push(d);
+  }
+  depths.sort((a,b)=>a-b);focus=depths.length?depths[Math.floor(depths.length/2)]:fallback;
+ }
+ const src=s.lensScratch??(s.lensScratch=new Uint8ClampedArray(rgba.length));
+ // Separable triangular kernel prevents visible multi-image ghosting.
+ // Two passes use the same scratch surface; only out-of-focus pixels cost taps.
+ for(const horizontal of [true,false]){
+  src.set(rgba);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const i=y*w+x,d=z[i];if(!Number.isFinite(d))continue;
+   const r=Math.min(maxBlur,Math.round(Math.max(0,Math.abs(1-focus/d)-.12)*maxBlur*3*strength));if(r<1)continue;
+   const n=i*4,tolerance=Math.max(.025,d*.12),center=r+1;
+   let red=src[n]*center,green=src[n+1]*center,blue=src[n+2]*center,weight=center;
+   for(let k=-r;k<=r;k++){
+    if(k===0)continue;
+    const px=horizontal?x+k:x,py=horizontal?y:y+k;if(px<0||px>=w||py<0||py>=h)continue;
+    const j=py*w+px;if(!Number.isFinite(z[j])||Math.abs(z[j]-d)>tolerance)continue;
+    const o=j*4,v=center-Math.abs(k);red+=src[o]*v;green+=src[o+1]*v;blue+=src[o+2]*v;weight+=v;
+   }
+   rgba[n]=red/weight;rgba[n+1]=green/weight;rgba[n+2]=blue/weight;
+  }
+ }
+}
 export function drawDepthScene3D(ctx:StudioCanvasContext,width:number,height:number,objects:readonly Object3D[],o:DepthSceneOptions={}):number{
  if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)throw Error('Invalid depth scene size.');
  const context=ctx as StudioCanvasContext&{canvas?:{width:number;height:number};getTransform?:()=>{a:number;b:number;c:number;d:number}};const matrix=context.getTransform?.(),parent=context.canvas;const sx=matrix?Math.hypot(matrix.a,matrix.b):Math.min(1,(parent?.width??width)/width),sy=matrix?Math.hypot(matrix.c,matrix.d):Math.min(1,(parent?.height??height)/height);const w=Math.max(1,Math.round(width*sx)),h=Math.max(1,Math.round(height*sy));if(w*h>8_400_000||w>4096||h>4096)throw Error('Native depth surface exceeds 4K pixel budget.');const sh=o.shadowResolution??512;if(![256,512,768].includes(sh))throw Error('Invalid shadow map resolution.');
  const cam=o.camera??{},pos=valid(cam.position??[0,0,6]),target=valid(cam.target??[0,0,0]),forward=unit(sub(target,pos)),right=unit(cross(forward,valid(cam.up??[0,1,0]))),up=cross(right,forward),near=param(cam.near,.05,.001,20),fov=cam.focalLengthMm!==undefined?2*Math.atan(param(cam.sensorHeightMm,24,8,70)/(2*param(cam.focalLengthMm,35,8,300)))*180/Math.PI:param(cam.fov,45,5,150),focal=h/(2*Math.tan(fov*Math.PI/360));
  const light=unit(valid(o.lightDirection??[-.5,.9,1])),fillLight=unit([.82,.45,-.26]),ambient=param(o.ambient,.32),fill=param(o.lighting?.fill,.24),rim=param(o.lighting?.rim,.22),fog=param(o.lighting?.fog,0),fogColor=color(o.lighting?.fogColor??'#adc4d2'),strength=param(o.shadowStrength,.42);
+ const lens=o.lens;
+ if(lens&&(lens.focusDistance!==undefined&&(!Number.isFinite(lens.focusDistance)||lens.focusDistance<=0||lens.focusDistance>100000)||lens.maxBlur!==undefined&&(!Number.isInteger(lens.maxBlur)||lens.maxBlur<0||lens.maxBlur>12)||lens.strength!==undefined&&(!Number.isFinite(lens.strength)||lens.strength<0||lens.strength>1)))throw Error('Invalid cinematic lens focus, blur or strength.');
+ const focus=lens?.focusDistance,lensStrength=lens?param(lens.strength,.72):0,maxBlur=lens?param(lens.maxBlur,Math.max(2,Math.min(8,Math.round(h/180))),0,12):0;
  const s=surface(ctx,w,h,sh),zbuf=s.z,rgba=s.image.data;zbuf.fill(Infinity);rgba.fill(0);
  const tris=geometry(objects),shadow=shadowMap(tris,light,s,o.shadows!==false&&strength>0);let count=0;
  const toScreen=(a:Vertex):Screen=>{const iz=1/a.z;return {x:w/2+focal*a.x*iz,y:h/2-focal*a.y*iz,z:a.z,iz,r:a.rgb[0]*iz,g:a.rgb[1]*iz,b:a.rgb[2]*iz,sx:a.sx*iz,sy:a.sy*iz,sz:a.sz*iz}};
@@ -71,7 +112,7 @@ export function drawDepthScene3D(ctx:StudioCanvasContext,width:number,height:num
   const transform=(v:T):Vertex=>{
    const world=v.w,n=front<0?mul(v.normal,-1):v.normal,q=sub(world,pos),cz=dot(q,forward),viewDelta=sub(pos,world),view=len(viewDelta)>1e-9?unit(viewDelta):mul(forward,-1),hv=add(light,view),half=len(hv)>1e-9?unit(hv):light;
    const diffuse=Math.max(0,dot(n,light)),edgeLight=(1-clamp(dot(n,view)))**2.5,shine=Math.max(0,dot(n,half))**Math.max(3,64*(1-rough)),brightness=clamp(ambient+(1-ambient)*diffuse+fill*.25*Math.max(0,dot(n,fillLight))+rim*.24*edgeLight+emit*.6,0,1.4),spec=(.035+.2*metal)*shine+rim*.06*edgeLight;
-   const rgb:RGB=m?.pbr?shadePbrMaterial({color:t.object.color??'#14b8a6',normal:n,view,light,roughness:rough,metalness:metal,exposure:o.lighting?.exposure,environment:o.lighting?.environment,emissive:emit}).slice(4,-1).split(',').map(Number) as unknown as RGB:[clamp(base[0]*brightness+255*spec,0,255),clamp(base[1]*brightness+255*spec,0,255),clamp(base[2]*brightness+255*spec,0,255)];
+   const rgb:RGB=m?.pbr?shadePbrMaterial({color:t.object.color??'#14b8a6',normal:n,view,light,roughness:rough,metalness:metal,exposure:o.lighting?.exposure,environment:o.lighting?.environment,emissive:emit,fill,rim}).slice(4,-1).split(',').map(Number) as unknown as RGB:[clamp(base[0]*brightness+255*spec,0,255),clamp(base[1]*brightness+255*spec,0,255),clamp(base[2]*brightness+255*spec,0,255)];
    const f=clamp(fog*cz*.045,0,.75),lp=shadow?.lookup(add(world,mul(n,shadow?shadow.bias*2.8:0)));return{x:dot(q,right),y:dot(q,up),z:cz,rgb:mix(rgb,fogColor,f),sx:lp?.x??0,sy:lp?.y??0,sz:lp?.z??0}
   };
   const clipped=nearClip([transform(t.a),transform(t.b),transform(t.c)],near);if(clipped.length<3)continue;
@@ -83,6 +124,7 @@ export function drawDepthScene3D(ctx:StudioCanvasContext,width:number,height:num
    })
   }
  }
+ if(lens)applyDepthLens(s,focus,len(sub(target,pos)),lensStrength,maxBlur);
  s.ctx.putImageData(s.image,0,0);ctx.drawImage!(s.canvas,0,0,width,height);return count
 }
 

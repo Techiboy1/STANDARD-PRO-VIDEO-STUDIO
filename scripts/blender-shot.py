@@ -9,8 +9,16 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
 scene.render.engine='CYCLES'
 scene.cycles.device='CPU'
-scene.cycles.samples={'draft':4,'balanced':12,'high':32}[spec['quality']]
+scene.cycles.samples={'draft':4,'balanced':20,'high':64}[spec['quality']]
 scene.cycles.use_denoising=True
+# Stable CPU noise sampling; retain the inexpensive draft preset.
+if spec['quality']!='draft':
+    scene.cycles.use_adaptive_sampling=True
+    scene.cycles.adaptive_min_samples=8 if spec['quality']=='balanced' else 16
+    scene.cycles.adaptive_threshold=.08 if spec['quality']=='balanced' else .035
+    scene.cycles.use_animated_seed=False
+    scene.view_settings.view_transform='AgX'
+
 scene.render.threads_mode='FIXED'; scene.render.threads=2
 scene.render.resolution_x,scene.render.resolution_y={'360p':(640,360),'480p':(854,480),'720p':(1280,720),'1080p':(1920,1080),'4k':(3840,2160)}[spec['resolution']]
 if spec.get('aspectRatio')=='9:16':scene.render.resolution_x,scene.render.resolution_y=scene.render.resolution_y,scene.render.resolution_x

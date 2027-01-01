@@ -1,4 +1,5 @@
 import {directedCameraAt,type CinematicDirector,type DirectedCamera} from './camera-director';
+import type {DepthLensOptions} from './depth3d';
 import {drawCartoonWorld,cartoonActor3D,cartoonAnimal3D,drawCinematicCartoon3D,motionAt,cartoonPose,type CartoonAction,type CartoonEmotion,type CartoonPlace,type MotionKey} from './cinematic';
 import {groundedGait} from './character-motion';
 import {facePerformanceAt} from './creative-performance';
@@ -97,7 +98,7 @@ function storyRobot3D(ch:StoryCharacter,position:Vec3,s:number,yaw:number,t:numb
  const box=(x:number,y:number,z:number,w:number,h:number,d:number,c:string,roll=0)=>out.push({mesh:robotMesh,position:[position[0]+(x*Math.cos(yaw)+z*Math.sin(yaw))*s,position[1]+y*s,position[2]+(-x*Math.sin(yaw)+z*Math.cos(yaw))*s],scale:[w*s,h*s,d*s],rotation:[0,yaw,roll],color:c,material:{roughness:.32,metalness:.45,pbr:true}});
  box(0,.71,0,.62,.68,.43,ch.color);box(0,1.35,0,.71,.49,.49,ch.color);box(0,1.38,.255,.53,.23,.04,'#172c3b');box(0,1.23,.28,.22,.018+m.open*.10,.025,accent);for(const d of [-1,1]){box(d*.15,1.40,.288,.09,.09,.03,accent);box(d*.18,.22,0,.22,.39,.27,shade(ch.color,.69));box(d*.40,.70,0,.18,.46,.23,ch.color,d===1&&action==='wave'?-1.0+.24*Math.sin(t*8):d*.12)}return out;
 }
-export interface StoryStage3DOptions extends StoryStageOptions {camera3D?:Camera3D;director?:CinematicDirector;fog?:number;renderer?:'depth'|'legacy';shadows?:boolean;detail?:'simple'|'rich'}
+export interface StoryStage3DOptions extends StoryStageOptions {camera3D?:Camera3D;director?:CinematicDirector;fog?:number;renderer?:'depth'|'legacy';shadows?:boolean;detail?:'simple'|'rich';lens?:DepthLensOptions|false}
 /** Director and renderer share the same story actor keyframes and world coordinates. */
 export function storyCameraAt(actors:readonly StoryActor[],time:number,width:number,height:number,director:CinematicDirector,place?:CartoonPlace):DirectedCamera{
  const subjects=actors.map(a=>{
@@ -126,6 +127,6 @@ export function drawStoryStage3D(ctx:StudioCanvasContext,width:number,height:num
  for(const a of o.actors){const p=storyActorAt(a,o.time),ch=a.character,m=o.mouthForSpeaker?.(ch.id)??{open:0,shape:'closed'},emotion=o.emotionForSpeaker?.(ch.id,p.emotion)??p.emotion;const position:Vec3=[(p.x-320)/90,0,(p.y-270)/70],yaw=p.facing===1?.40:-.40;const action=(p.action==='hop'?'jump':p.action==='hug'||p.action==='react'?'idle':p.action) as CartoonAction;
  if(isBird(ch.kind)){props.push(...storyBird3D(ch,position,p.scale,yaw,o.time,emotion,m,p.action,p.distance/90));shadowSubjects.push({position,scale:p.scale});}else if(ch.kind==='robot'){props.push(...storyRobot3D(ch,position,p.scale,yaw,o.time,m,p.action));shadowSubjects.push({position,scale:p.scale});}else if(ch.kind==='human')humans.push({position,time:o.time,scale:p.scale,yaw,action,emotion,mouth:m,skin:ch.skin,shirt:ch.color,hair:ch.hair,hairStyle:ch.hairStyle,seed:ch.seed??hash(ch.id),locomotion:p.action==='walk'||p.action==='run'?{distance:p.distance/90,stride:.65,lift:.12,heading:Math.PI/2}:undefined});else animals.push({position,kind:ch.kind,time:o.time,scale:p.scale,action,yaw,mouth:m,color:ch.color,accent:ch.accent,emotion})}
  // Native mesh renderer groups its authored stage and character geometry in a single depth sort.
- return drawCinematicCartoon3D(ctx,width,height,{world:{place:o.place,time:o.time},camera:o.director?storyCameraAt(o.actors,o.time,width,height,o.director,o.place):o.camera3D,actors:humans,animals,props,shadowSubjects,day:o.day,fog:o.fog,renderer:o.renderer??'depth',shadows:o.shadows,detail:o.detail??'rich'});
+ return drawCinematicCartoon3D(ctx,width,height,{world:{place:o.place,time:o.time},camera:o.director?storyCameraAt(o.actors,o.time,width,height,o.director,o.place):o.camera3D,actors:humans,animals,props,shadowSubjects,day:o.day,fog:o.fog,renderer:o.renderer??'depth',shadows:o.shadows,detail:o.detail??'rich',lens:o.lens===false?undefined:o.lens??(o.director?.framing==='close'?{strength:.8}:undefined)});
 }
 

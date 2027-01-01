@@ -129,7 +129,7 @@ export function drawMeshScene3D(ctx:StudioCanvasContext,width:number,height:numb
     highlight=(.035+.23*metal)*spec+rim*.075*edge;
    }
    const fogFactor=clamp(fog*depth*.045,0,.75),color=o.color??'#14B8A6';
-   const surfaceColor=(normal:Vec3):string=>material?.pbr?shadePbrMaterial({color,normal,view:faceView,light,roughness:rough,metalness:metal,exposure:lighting?.exposure,environment:lighting?.environment,emissive}):shade(color,ambient+(1-ambient)*Math.max(0,dot(normal,light))+fill*.33*Math.max(0,dot(normal,fillLight)),highlight,fogFactor,lighting?.fogColor);
+   const surfaceColor=(normal:Vec3):string=>material?.pbr?shadePbrMaterial({color,normal,view:faceView,light,roughness:rough,metalness:metal,exposure:lighting?.exposure,environment:lighting?.environment,emissive,fill,rim}):shade(color,ambient+(1-ambient)*Math.max(0,dot(normal,light))+fill*.33*Math.max(0,dot(normal,fillLight)),highlight,fogFactor,lighting?.fogColor);
    let paint:unknown=material?.pbr?surfaceColor(surface):shade(color,intensity,highlight,fogFactor,lighting?.fogColor);
    // Vertex-normal shading interpolated across polygon in screen-space. Optional for expensive final shots.
    if(material?.smooth&&normals&&pts.length===f.length&&f.every(i=>cam[i][2]>=basis.near)){
@@ -152,13 +152,16 @@ export function drawMeshScene3D(ctx:StudioCanvasContext,width:number,height:numb
 
 /** Linear-space Cook-Torrance GGX direct lighting, Schlick Fresnel, Smith visibility,
  * and a bounded analytic sky/ground environment rather than real HDRI or ray tracing. */
-export interface PbrShadingInput{color:string;normal:Vec3;view:Vec3;light:Vec3;roughness:number;metalness:number;exposure?:number;environment?:number;emissive?:number}
+export interface PbrShadingInput{color:string;normal:Vec3;view:Vec3;light:Vec3;roughness:number;metalness:number;exposure?:number;environment?:number;emissive?:number;fill?:number;rim?:number}
 export function shadePbrMaterial(input:PbrShadingInput):string{
  const m=/^#([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(input.color);if(!m)throw Error('PBR base color must be hexadecimal.');
  const h=m[1].length===3?m[1].split('').map(x=>x+x).join(''):m[1],rgb=parseInt(h,16);
  const n=unit(checkVec(input.normal)),v=unit(checkVec(input.view)),l=unit(checkVec(input.light)),hv=add(l,v),half=Math.hypot(...hv)>1e-8?unit(hv):n;
  const rough=clamp(input.roughness,.10,1),metal=clamp(input.metalness,0,1),exposure=clamp(input.exposure??1,.1,4),environment=clamp(input.environment??.7,0,4),emissive=clamp(input.emissive??0,0,1);
  if(![rough,metal,exposure,environment,emissive].every(Number.isFinite))throw Error('Invalid material parameters.');
+ const fill=clamp(input.fill??0,0,1),rim=clamp(input.rim??0,0,1);
+ if(![fill,rim].every(Number.isFinite))throw Error('Invalid PBR secondary lighting.');
+ const secondary=Math.max(0,dot(n,unit([.82,.45,.26])))*fill*.40,edge=rim*(1-Math.max(0,dot(n,v)))**2.5*.36;
  const nl=Math.max(0,dot(n,l)),nv=Math.max(.001,dot(n,v)),nh=Math.max(0,dot(n,half)),vh=Math.max(0,dot(v,half)),a=rough*rough,a2=a*a;
  const d=a2/(Math.PI*Math.max(1e-6,(nh*nh*(a2-1)+1)**2)),k=(rough+1)**2/8,g=(x:number)=>x/(x*(1-k)+k);
  const visibility=g(nv)*g(nl),reflected=sub(mul(n,2*nv),v),sky=clamp(reflected[1]*.5+.5,0,1);
@@ -168,7 +171,7 @@ export function shadePbrMaterial(input:PbrShadingInput):string{
   const f0=.04*(1-metal)+base*metal,f=f0+(1-f0)*(1-vh)**5,diffuse=(1-f)*(1-metal)*base/Math.PI;
   const spec=d*visibility*f/Math.max(.004,4*nv*Math.max(.001,nl));
   const environmentColor=[.95,1.04,1.12][i]*sky+[.68,.55,.46][i]*(1-sky);
-  const lighting=(diffuse+spec)*nl*2.6+environment*environmentColor*(base*(1-metal)*.43+f0*(.30+(1-rough)*.70))+base*emissive;
+  const lighting=(diffuse+spec)*nl*2.6+environment*environmentColor*(base*(1-metal)*.43+f0*(.30+(1-rough)*.70))+base*emissive+base*(1-metal)*secondary+f0*(secondary*.4+edge)+base*(1-metal)*edge*.6;
   const x=Math.max(0,lighting*exposure),mapped=clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0,1);
   return Math.round(255*(mapped<=.0031308?12.92*mapped:1.055*mapped**(1/2.4)-.055));
  });
